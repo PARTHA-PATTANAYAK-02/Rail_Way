@@ -31,6 +31,7 @@ import {
 import { useTheme } from "../context/ThemeContext.jsx";
 import GlassSegmented from "./GlassSegmented.jsx";
 import BrandLogo from "./BrandLogo.jsx";
+import RailoAIAssistant from "./RailoAIAssistant.jsx";
 
 const NAV_GROUPS = [
   {
@@ -522,6 +523,8 @@ export default function AppShell({ children, ready = true, firstLoad = false }) 
           </div>
         </motion.div>
       </div>
+
+      <RailoAIAssistant />
     </>
   );
 }

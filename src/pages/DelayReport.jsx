@@ -10,6 +10,7 @@ import {
   FaCheckCircle,
   FaCalendarAlt,
   FaRoute,
+  FaMagic,
 } from "react-icons/fa";
 import {
   cachedGet,
@@ -19,6 +20,7 @@ import {
   formatTime12,
   withLang,
 } from "../utils/api.js";
+import { isGeminiConfigured, summarizeDelayRisk } from "../utils/gemini.js";
 import { useLanguage } from "../context/LanguageContext.jsx";
 import AppHeader from "../components/AppHeader.jsx";
 import Footer from "../components/Footer.jsx";
@@ -36,6 +38,9 @@ export default function DelayReport() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [aiInsight, setAiInsight] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState("");
 
   const fetchDelay = useCallback(
     async (rawNumber) => {
@@ -48,6 +53,8 @@ export default function DelayReport() {
       setLoading(true);
       setError("");
       setData(null);
+      setAiInsight("");
+      setAiError("");
 
       try {
         const res = await cachedGet(
@@ -84,6 +91,43 @@ export default function DelayReport() {
     )
   );
   const punctuality = Number(summary.punctualityPercentage ?? 0);
+
+  const handleAiInsight = async () => {
+    if (!data || aiLoading) return;
+    setAiLoading(true);
+    setAiError("");
+    try {
+      const topStops = [...route]
+        .map((s) => ({
+          name: s.stationName || s.stationCode,
+          delay: Math.max(
+            0,
+            s.arrivalDelayMinutes ?? s.delayArrival ?? 0,
+            s.departureDelayMinutes ?? s.delayDeparture ?? 0
+          ),
+        }))
+        .sort((a, b) => b.delay - a.delay)
+        .slice(0, 4);
+
+      const text = await summarizeDelayRisk({
+        trainNumber: data.trainNumber,
+        trainName: data.trainName,
+        punctuality: Number(punctuality).toFixed(1),
+        avgArrDelay: summary.averageArrivalDelayMinutes ?? 0,
+        avgDepDelay: summary.averageDepartureDelayMinutes ?? 0,
+        worstStop: summary.maxDelayStation?.stationName
+          ? `${summary.maxDelayStation.stationName} (+${summary.maxDelayStation.delayMinutes ?? 0}m)`
+          : "N/A",
+        topStops,
+        lang,
+      });
+      setAiInsight(text);
+    } catch (err) {
+      setAiError(err?.message || "Unable to generate AI insight.");
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#07090e] text-slate-100 flex flex-col">
@@ -267,6 +311,53 @@ export default function DelayReport() {
                       +{summary.maxDelayStation?.delayMinutes ?? 0} min avg
                     </p>
                   </div>
+                </div>
+
+                {/* On-Demand Gemini AI Delay Summary */}
+                <div className="mt-4 pt-4 border-t border-slate-800/80">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 text-xs font-bold text-indigo-300">
+                      <FaMagic className="w-3 h-3" />
+                      AI Punctuality Insight
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleAiInsight}
+                      disabled={aiLoading || !isGeminiConfigured()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-45 text-xs font-bold text-white rp-keep-white cursor-pointer transition-all"
+                    >
+                      <FaMagic className="w-2.5 h-2.5 rp-keep-white" />
+                      <span>
+                        {aiLoading
+                          ? "Analyzing..."
+                          : aiInsight
+                            ? "Regenerate"
+                            : "Explain with AI"}
+                      </span>
+                    </button>
+                  </div>
+
+                  {!isGeminiConfigured() && (
+                    <p className="text-[11px] text-slate-500 mt-2">
+                      Add <code className="font-mono">VITE_GEMINI_API_KEY</code> in <code className="font-mono">.env</code> to enable AI insights.
+                    </p>
+                  )}
+
+                  {aiError && (
+                    <p className="text-xs text-rose-400 mt-2">{aiError}</p>
+                  )}
+
+                  {aiInsight && (
+                    <div className="mt-3 p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-400/30 text-xs text-slate-200 leading-relaxed space-y-1.5">
+                      {aiInsight
+                        .split("\n")
+                        .map((l) => l.trim())
+                        .filter(Boolean)
+                        .map((line, i) => (
+                          <p key={i}>{line.replace(/\*\*/g, "")}</p>
+                        ))}
+                    </div>
+                  )}
                 </div>
               </div>
 

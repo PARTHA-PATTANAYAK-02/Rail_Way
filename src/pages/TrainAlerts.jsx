@@ -11,6 +11,7 @@ import {
   FaCut,
   FaArrowRight,
   FaTrain,
+  FaMagic,
 } from "react-icons/fa";
 import {
   cachedGet,
@@ -18,6 +19,8 @@ import {
   parseApiError,
   formatTime12,
 } from "../utils/api.js";
+import { useLanguage } from "../context/LanguageContext.jsx";
+import { isGeminiConfigured, summarizeAlertsDigest } from "../utils/gemini.js";
 import AppHeader from "../components/AppHeader.jsx";
 import Footer from "../components/Footer.jsx";
 import Loading from "../components/Loading.jsx";
@@ -47,16 +50,24 @@ const TYPE_META = {
 };
 
 export default function TrainAlerts() {
+  const { lang } = useLanguage();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(40);
+  const [digest, setDigest] = useState("");
+  const [digestLoading, setDigestLoading] = useState(false);
+  const [digestError, setDigestError] = useState("");
 
   const fetchAlerts = useCallback(async (force = false) => {
     setLoading(true);
     setError("");
+    if (force) {
+      setDigest("");
+      setDigestError("");
+    }
     try {
       const res = await cachedGet("/trains/exceptions", {
         ttlMs: CACHE_TTL.ALERTS,
@@ -94,6 +105,24 @@ export default function TrainAlerts() {
     });
   }, [data, typeFilter, query]);
 
+  const handleDigest = async () => {
+    if (!data || digestLoading) return;
+    setDigestLoading(true);
+    setDigestError("");
+    try {
+      const text = await summarizeAlertsDigest({
+        summary: data.summary || {},
+        trains: data.trains || [],
+        lang,
+      });
+      setDigest(text);
+    } catch (err) {
+      setDigestError(err?.message || "Unable to summarize alerts.");
+    } finally {
+      setDigestLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#07090e] text-slate-100 flex flex-col">
       <div className="fixed inset-0 z-0 pointer-events-none rail-grid-bg opacity-70" />
@@ -114,16 +143,51 @@ export default function TrainAlerts() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => fetchAlerts(true)}
-            disabled={loading}
-            className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-white cursor-pointer"
-          >
-            <FaSync className={`w-3 h-3 ${loading ? "animate-spin text-rose-400" : ""}`} />
-            <span>Refresh Feed</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            {data && (
+              <button
+                type="button"
+                onClick={handleDigest}
+                disabled={digestLoading || !isGeminiConfigured()}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-45 text-xs font-bold text-white rp-keep-white cursor-pointer transition-all"
+              >
+                <FaMagic className={`w-3 h-3 rp-keep-white ${digestLoading ? "animate-pulse" : ""}`} />
+                <span>{digestLoading ? "Summarizing..." : "AI Alerts Digest"}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => fetchAlerts(true)}
+              disabled={loading}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-white cursor-pointer"
+            >
+              <FaSync className={`w-3 h-3 ${loading ? "animate-spin text-rose-400" : ""}`} />
+              <span>Refresh Feed</span>
+            </button>
+          </div>
         </div>
+
+        {(digest || digestError) && (
+          <div className="mb-6 p-4 rounded-2xl border border-indigo-400/35 bg-indigo-500/10">
+            <div className="flex items-center gap-2 text-xs font-bold text-indigo-300 mb-2">
+              <FaMagic className="w-3 h-3" />
+              Gemini Commuter Digest
+            </div>
+            {digestError ? (
+              <p className="text-xs text-rose-400">{digestError}</p>
+            ) : (
+              <div className="text-xs text-slate-200 leading-relaxed space-y-1.5">
+                {digest
+                  .split("\n")
+                  .map((l) => l.trim())
+                  .filter(Boolean)
+                  .map((line, i) => (
+                    <p key={i}>{line.replace(/\*\*/g, "")}</p>
+                  ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Summary KPI Cards */}
         {data && (
