@@ -69,3 +69,37 @@ export function getCategoryPhoto(typeName = "") {
   if (lower.includes("superfast")) return CATEGORY_PHOTO_MAP["Superfast Express"];
   return CATEGORY_PHOTO_MAP["Mail/Express"];
 }
+
+/**
+ * Snapshot of the 26 Indian Railways categories & counts captured live from
+ * RailRadar `/lookup/trains/types`. Used only as a read-only fallback when the
+ * live API quota is temporarily exhausted (HTTP 429) or unreachable.
+ */
+export const FALLBACK_TRAIN_TYPES = [
+  { type: "Mumbai Suburban EMU", count: 2973 },
+  { type: "Mail/Express", count: 2054 },
+  { type: "Suburban", count: 1757 },
+  { type: "MEMU", count: 1493 },
+  { type: "Superfast Express", count: 1313 },
+  { type: "Passenger", count: 1203 },
+  { type: "EMU", count: 770 },
+  { type: "DEMU", count: 595 },
+  { type: "Train on Demand", count: 324 },
+  { type: "Vande Bharat Express", count: 177 },
+  { type: "AC Suburban EMU", count: 147 },
+  { type: "Amrit Bharat Express", count: 90 },
+  { type: "Humsafar Express", count: 85 },
+  { type: "Jan Shatabdi Express", count: 68 },
+  { type: "Garib Rath Express", count: 68 },
+  { type: "Rajdhani Express", count: 57 },
+  { type: "Shatabdi Express", count: 51 },
+  { type: "Duronto Express", count: 48 },
+  { type: "Tourist Train", count: 32 },
+  { type: "Mainline Electric Multiple Unit", count: 31 },
+  { type: "Parcel Express", count: 24 },
+  { type: "Matheran Hill Railway", count: 20 },
+  { type: "DMU", count: 18 },
+  { type: "Tejas Express", count: 8 },
+  { type: "Hill Train", count: 5 },
+  { type: "Namo Bharat Rapid Rail", count: 4 },
+];

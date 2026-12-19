@@ -8,11 +8,89 @@ const fetchApi = axios.create({
   },
 });
 
-// In-memory singleton caches so lookup endpoints are fetched once per session
+// Cache TTLs to protect RailRadar free-tier monthly quota (500 req/month)
+export const CACHE_TTL = {
+  LOOKUP: 7 * 24 * 60 * 60 * 1000, // 7 days (trains, stations, train types)
+  STATIC: 24 * 60 * 60 * 1000, // 24 hours (schedules, coaches, delay, route, filters)
+  ALERTS: 15 * 60 * 1000, // 15 minutes (exceptions feed & summary)
+  LIVE_SHORT: 2 * 60 * 1000, // 2 minutes (station live board tab switches)
+};
+
+const CACHE_PREFIX = "railo_cache_v1:";
+const memoryCache = new Map();
+const inflightRequests = new Map();
+
+function readCacheEntry(key, ttlMs) {
+  const now = Date.now();
+  const mem = memoryCache.get(key);
+  if (mem && now - mem.ts < ttlMs) {
+    return mem.data;
+  }
+  try {
+    const raw = localStorage.getItem(CACHE_PREFIX + key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.ts === "number" && now - parsed.ts < ttlMs) {
+      memoryCache.set(key, parsed);
+      return parsed.data;
+    }
+    localStorage.removeItem(CACHE_PREFIX + key);
+  } catch {
+    // ignore storage errors / invalid JSON
+  }
+  return null;
+}
+
+function writeCacheEntry(key, data) {
+  const entry = { ts: Date.now(), data };
+  memoryCache.set(key, entry);
+  try {
+    localStorage.setItem(CACHE_PREFIX + key, JSON.stringify(entry));
+  } catch {
+    // QuotaExceededError or private mode — memoryCache still protects this session
+  }
+}
+
+/**
+ * Cached GET wrapper around `fetchApi`:
+ * - Checks in-memory + localStorage cache within `ttlMs`
+ * - Deduplicates concurrent in-flight requests (prevents StrictMode double billing)
+ * - Returns an Axios-like `{ data, fromCache: boolean }` object
+ */
+export async function cachedGet(
+  url,
+  { ttlMs = CACHE_TTL.STATIC, force = false } = {}
+) {
+  if (!force && ttlMs > 0) {
+    const cached = readCacheEntry(url, ttlMs);
+    if (cached !== null) {
+      return { data: cached, fromCache: true };
+    }
+  }
+
+  if (!force && inflightRequests.has(url)) {
+    return inflightRequests.get(url);
+  }
+
+  const req = fetchApi
+    .get(url)
+    .then((res) => {
+      if (ttlMs > 0 && res?.data !== undefined) {
+        writeCacheEntry(url, res.data);
+      }
+      return { data: res.data, fromCache: false };
+    })
+    .finally(() => {
+      inflightRequests.delete(url);
+    });
+
+  inflightRequests.set(url, req);
+  return req;
+}
+
+// Lookup caches (in-memory + 7-day persistent localStorage cache)
 let trainsCache = null;
-let trainsPromise = null;
 let stationsCache = null;
-let stationsPromise = null;
 
 /**
  * Normalize lookup payloads that may come back as either:
@@ -53,38 +131,18 @@ export function normalizeStationsLookup(rawData) {
 
 export async function getTrainsLookup() {
   if (trainsCache) return trainsCache;
-  if (!trainsPromise) {
-    trainsPromise = fetchApi
-      .get("/lookup/trains")
-      .then((res) => {
-        const list = normalizeTrainsLookup(res.data?.data);
-        trainsCache = list;
-        return list;
-      })
-      .catch((err) => {
-        trainsPromise = null;
-        throw err;
-      });
-  }
-  return trainsPromise;
+  const res = await cachedGet("/lookup/trains", { ttlMs: CACHE_TTL.LOOKUP });
+  const list = normalizeTrainsLookup(res.data?.data);
+  trainsCache = list;
+  return list;
 }
 
 export async function getStationsLookup() {
   if (stationsCache) return stationsCache;
-  if (!stationsPromise) {
-    stationsPromise = fetchApi
-      .get("/lookup/stations")
-      .then((res) => {
-        const list = normalizeStationsLookup(res.data?.data);
-        stationsCache = list;
-        return list;
-      })
-      .catch((err) => {
-        stationsPromise = null;
-        throw err;
-      });
-  }
-  return stationsPromise;
+  const res = await cachedGet("/lookup/stations", { ttlMs: CACHE_TTL.LOOKUP });
+  const list = normalizeStationsLookup(res.data?.data);
+  stationsCache = list;
+  return list;
 }
 
 /**

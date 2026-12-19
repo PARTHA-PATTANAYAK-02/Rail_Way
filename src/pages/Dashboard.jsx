@@ -23,7 +23,7 @@ import {
   FaClock,
   FaCut,
 } from "react-icons/fa";
-import fetchApi, { extractTrainNumber } from "../utils/api.js";
+import { cachedGet, CACHE_TTL, extractTrainNumber } from "../utils/api.js";
 import Footer from "../components/Footer.jsx";
 import TrainSearchInput from "../components/TrainSearchInput.jsx";
 import GlassSegmented from "../components/GlassSegmented.jsx";
@@ -376,18 +376,14 @@ export default function Dashboard({ ready = true }) {
 
   useEffect(() => {
     let mounted = true;
-    fetchApi
-      .get("/trains/exceptions/summary")
+    // Single cached request provides both summary counts and recent alerts feed
+    cachedGet("/trains/exceptions", { ttlMs: CACHE_TTL.ALERTS })
       .then((res) => {
-        if (mounted && res.data?.data) setExcSummary(res.data.data);
-      })
-      .catch(() => {});
-
-    fetchApi
-      .get("/trains/exceptions")
-      .then((res) => {
-        if (mounted && res.data?.data?.trains) {
-          setRecentAlerts(res.data.data.trains.slice(0, 5));
+        if (!mounted) return;
+        const payload = res.data?.data;
+        if (payload?.summary) setExcSummary(payload.summary);
+        if (Array.isArray(payload?.trains)) {
+          setRecentAlerts(payload.trains.slice(0, 5));
         }
       })
       .catch(() => {});

@@ -21,6 +21,8 @@ import {
   FaChartBar,
 } from "react-icons/fa";
 import fetchApi, {
+  cachedGet,
+  CACHE_TTL,
   extractTrainNumber,
   parseApiError,
   formatTime12,
@@ -110,7 +112,9 @@ export default function LiveTrain() {
         ),
         silent
           ? Promise.resolve(null)
-          : fetchApi.get(`/trains/${encodeURIComponent(num)}?haltsOnly=true`).catch(() => null),
+          : cachedGet(`/trains/${encodeURIComponent(num)}?haltsOnly=true`, {
+              ttlMs: CACHE_TTL.STATIC,
+            }).catch(() => null),
       ]);
       setData(response.data?.data || null);
       if (schedRes?.data?.data?.train) {

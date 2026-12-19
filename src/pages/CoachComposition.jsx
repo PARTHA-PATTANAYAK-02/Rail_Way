@@ -11,7 +11,9 @@ import {
   FaCalendarAlt,
   FaRoute,
 } from "react-icons/fa";
-import fetchApi, {
+import {
+  cachedGet,
+  CACHE_TTL,
   extractTrainNumber,
   parseApiError,
 } from "../utils/api.js";
@@ -47,8 +49,9 @@ export default function CoachComposition() {
       setSelectedCoach(null);
 
       try {
-        const response = await fetchApi.get(
-          `/trains/${encodeURIComponent(num)}/coaches`
+        const response = await cachedGet(
+          `/trains/${encodeURIComponent(num)}/coaches`,
+          { ttlMs: CACHE_TTL.STATIC }
         );
         const resData = response.data?.data || response.data;
         setData(resData);

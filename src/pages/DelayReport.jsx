@@ -11,7 +11,9 @@ import {
   FaCalendarAlt,
   FaRoute,
 } from "react-icons/fa";
-import fetchApi, {
+import {
+  cachedGet,
+  CACHE_TTL,
   extractTrainNumber,
   parseApiError,
   formatTime12,
@@ -48,8 +50,9 @@ export default function DelayReport() {
       setData(null);
 
       try {
-        const res = await fetchApi.get(
-          withLang(`/trains/${encodeURIComponent(num)}/delay`, lang)
+        const res = await cachedGet(
+          withLang(`/trains/${encodeURIComponent(num)}/delay`, lang),
+          { ttlMs: CACHE_TTL.STATIC }
         );
         setData(res.data?.data || null);
         setSearchParams({ train: num }, { replace: true });

@@ -12,7 +12,12 @@ import {
   FaArrowRight,
   FaTrain,
 } from "react-icons/fa";
-import fetchApi, { parseApiError, formatTime12 } from "../utils/api.js";
+import {
+  cachedGet,
+  CACHE_TTL,
+  parseApiError,
+  formatTime12,
+} from "../utils/api.js";
 import AppHeader from "../components/AppHeader.jsx";
 import Footer from "../components/Footer.jsx";
 import Loading from "../components/Loading.jsx";
@@ -49,11 +54,14 @@ export default function TrainAlerts() {
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(40);
 
-  const fetchAlerts = useCallback(async () => {
+  const fetchAlerts = useCallback(async (force = false) => {
     setLoading(true);
     setError("");
     try {
-      const res = await fetchApi.get("/trains/exceptions");
+      const res = await cachedGet("/trains/exceptions", {
+        ttlMs: CACHE_TTL.ALERTS,
+        force,
+      });
       setData(res.data?.data || null);
     } catch (err) {
       setError(parseApiError(err, "Unable to load live railway exceptions.").message);
@@ -63,7 +71,7 @@ export default function TrainAlerts() {
   }, []);
 
   useEffect(() => {
-    const t = setTimeout(() => fetchAlerts(), 0);
+    const t = setTimeout(() => fetchAlerts(false), 0);
     return () => clearTimeout(t);
   }, [fetchAlerts]);
 
@@ -108,7 +116,7 @@ export default function TrainAlerts() {
 
           <button
             type="button"
-            onClick={fetchAlerts}
+            onClick={() => fetchAlerts(true)}
             disabled={loading}
             className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-white cursor-pointer"
           >

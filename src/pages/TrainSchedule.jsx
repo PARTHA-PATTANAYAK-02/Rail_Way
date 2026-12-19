@@ -14,7 +14,9 @@ import {
   FaExchangeAlt,
   FaChartBar,
 } from "react-icons/fa";
-import fetchApi, {
+import {
+  cachedGet,
+  CACHE_TTL,
   extractTrainNumber,
   parseApiError,
   formatDuration,
@@ -65,8 +67,9 @@ export default function TrainSchedule() {
       setStationFilter("");
 
       try {
-        const response = await fetchApi.get(
-          withLang(`/trains/${encodeURIComponent(num)}?haltsOnly=true`, lang)
+        const response = await cachedGet(
+          withLang(`/trains/${encodeURIComponent(num)}?haltsOnly=true`, lang),
+          { ttlMs: CACHE_TTL.STATIC }
         );
         setData(response.data?.data || null);
         setSearchParams({ train: num }, { replace: true });

@@ -10,7 +10,9 @@ import {
   FaCalendarAlt,
   FaArrowRight,
 } from "react-icons/fa";
-import fetchApi, {
+import {
+  cachedGet,
+  CACHE_TTL,
   getStationsLookup,
   parseApiError,
   formatTime12,
@@ -83,13 +85,15 @@ export default function StationBoard() {
 
       try {
         if (tabOverride === "live") {
-          const res = await fetchApi.get(
-            withLang(`/stations/${encodeURIComponent(code)}/live`, lang)
+          const res = await cachedGet(
+            withLang(`/stations/${encodeURIComponent(code)}/live`, lang),
+            { ttlMs: CACHE_TTL.LIVE_SHORT }
           );
           setLiveData(res.data?.data || null);
         } else {
-          const res = await fetchApi.get(
-            withLang(`/stations/${encodeURIComponent(code)}/trains`, lang)
+          const res = await cachedGet(
+            withLang(`/stations/${encodeURIComponent(code)}/trains`, lang),
+            { ttlMs: CACHE_TTL.STATIC }
           );
           setTimetableData(res.data?.data || null);
         }

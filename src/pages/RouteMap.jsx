@@ -21,7 +21,9 @@ import {
   FaCouch,
   FaArrowRight,
 } from "react-icons/fa";
-import fetchApi, {
+import {
+  cachedGet,
+  CACHE_TTL,
   extractTrainNumber,
   parseApiError,
   formatDuration,
@@ -93,10 +95,13 @@ export default function RouteMap() {
 
       try {
         const [routeRes, metaRes] = await Promise.allSettled([
-          fetchApi.get(
-            `/trains/${encodeURIComponent(num)}/route?format=geojson&stops=${withStops}`
+          cachedGet(
+            `/trains/${encodeURIComponent(num)}/route?format=geojson&stops=${withStops}`,
+            { ttlMs: CACHE_TTL.STATIC }
           ),
-          fetchApi.get(`/trains/${encodeURIComponent(num)}?haltsOnly=true`),
+          cachedGet(`/trains/${encodeURIComponent(num)}?haltsOnly=true`, {
+            ttlMs: CACHE_TTL.STATIC,
+          }),
         ]);
 
         if (routeRes.status === "rejected") {

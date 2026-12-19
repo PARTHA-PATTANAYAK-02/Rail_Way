@@ -8,7 +8,9 @@ import {
   FaExchangeAlt,
   FaLayerGroup,
 } from "react-icons/fa";
-import fetchApi, {
+import {
+  cachedGet,
+  CACHE_TTL,
   extractTrainNumber,
   parseApiError,
 } from "../utils/api.js";
@@ -46,8 +48,9 @@ export default function PlatformPosition() {
     setSelectedCoach(null);
 
     try {
-      const response = await fetchApi.get(
-        `/trains/${encodeURIComponent(num)}/coaches/${encodeURIComponent(stationCode)}`
+      const response = await cachedGet(
+        `/trains/${encodeURIComponent(num)}/coaches/${encodeURIComponent(stationCode)}`,
+        { ttlMs: CACHE_TTL.STATIC }
       );
       const resData = response.data?.data || response.data;
       setPlatformData(resData);
@@ -83,8 +86,9 @@ export default function PlatformPosition() {
 
       try {
         // Use lightweight schedule endpoint instead of /live so non-running trains work too!
-        const response = await fetchApi.get(
-          `/trains/${encodeURIComponent(num)}?haltsOnly=true`
+        const response = await cachedGet(
+          `/trains/${encodeURIComponent(num)}?haltsOnly=true`,
+          { ttlMs: CACHE_TTL.STATIC }
         );
         const routeData = response.data?.data?.route || [];
         const trainInfo = response.data?.data?.train;

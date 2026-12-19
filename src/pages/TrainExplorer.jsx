@@ -9,8 +9,8 @@ import {
   FaCalendarAlt,
   FaCouch,
 } from "react-icons/fa";
-import fetchApi, { parseApiError } from "../utils/api.js";
-import { getCategoryPhoto } from "../utils/trainPhotos.js";
+import { cachedGet, CACHE_TTL, parseApiError } from "../utils/api.js";
+import { getCategoryPhoto, FALLBACK_TRAIN_TYPES } from "../utils/trainPhotos.js";
 import AppHeader from "../components/AppHeader.jsx";
 import Footer from "../components/Footer.jsx";
 import Loading from "../components/Loading.jsx";
@@ -18,6 +18,7 @@ import ErrorDisplay from "../components/ErrorDisplay.jsx";
 
 export default function TrainExplorer() {
   const [types, setTypes] = useState([]);
+  const [usingFallback, setUsingFallback] = useState(false);
   const [loadingTypes, setLoadingTypes] = useState(true);
   const [selectedType, setSelectedType] = useState("");
   const [trains, setTrains] = useState([]);
@@ -29,17 +30,23 @@ export default function TrainExplorer() {
 
   useEffect(() => {
     let mounted = true;
-    fetchApi
-      .get("/lookup/trains/types")
+    cachedGet("/lookup/trains/types", { ttlMs: CACHE_TTL.LOOKUP })
       .then((res) => {
         if (!mounted) return;
         const list = res.data?.data || [];
-        setTypes(list);
-      })
-      .catch((err) => {
-        if (mounted) {
-          setError(parseApiError(err, "Unable to load train categories.").message);
+        if (list.length > 0) {
+          setTypes(list);
+          setUsingFallback(false);
+        } else {
+          setTypes(FALLBACK_TRAIN_TYPES);
+          setUsingFallback(true);
         }
+      })
+      .catch(() => {
+        if (!mounted) return;
+        // Keep all 26 category photo cards visible using the last-known snapshot
+        setTypes(FALLBACK_TRAIN_TYPES);
+        setUsingFallback(true);
       })
       .finally(() => {
         if (mounted) setLoadingTypes(false);
@@ -60,8 +67,9 @@ export default function TrainExplorer() {
       resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     try {
-      const res = await fetchApi.get(
-        `/lookup/trains/filter?type=${encodeURIComponent(typeName)}`
+      const res = await cachedGet(
+        `/lookup/trains/filter?type=${encodeURIComponent(typeName)}`,
+        { ttlMs: CACHE_TTL.STATIC }
       );
       setTrains(res.data?.data || []);
     } catch (err) {
@@ -100,6 +108,11 @@ export default function TrainExplorer() {
           <p className="text-slate-400 text-sm mt-1">
             Browse all {types.length || 26} train types — Vande Bharat, Rajdhani, Shatabdi, Duronto, MEMU, EMU &amp; more.
           </p>
+          {usingFallback && (
+            <div className="mt-2.5 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/12 border border-amber-400/35 text-amber-300 text-[11px] font-mono">
+              Showing saved category snapshot (live API quota limit or offline)
+            </div>
+          )}
         </div>
 
         {loadingTypes && <Loading message="Loading train categories..." />}
