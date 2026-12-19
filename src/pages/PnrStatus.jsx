@@ -14,7 +14,8 @@ import {
   FaCalendarAlt,
   FaRupeeSign,
 } from "react-icons/fa";
-import { fetchRapidPnrStatus, hasRapidApi } from "../utils/rapidApi.js";
+import { fetchRapidPnrStatus } from "../utils/rapidApi.js";
+import { useServerConfig } from "../utils/serverConfig.js";
 import AppHeader from "../components/AppHeader.jsx";
 import Footer from "../components/Footer.jsx";
 import Loading from "../components/Loading.jsx";
@@ -33,6 +34,7 @@ const getPaxBadge = (status = "") => {
 };
 
 export default function PnrStatus() {
+  const { rapidapi: hasRapidApi } = useServerConfig();
   const [pnrInput, setPnrInput] = useState("");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -90,7 +92,7 @@ export default function PnrStatus() {
         {!hasRapidApi && (
           <ErrorDisplay
             title="RapidAPI Key Missing"
-            message="Set VITE_RAPIDAPI_KEY and VITE_RAPIDAPI_HOST in .env to enable live PNR lookup."
+            message="Set RAPIDAPI_KEY and RAPIDAPI_HOST in the server environment (.env locally or Render dashboard) to enable live PNR lookup."
             variant="locked"
             showRetry={false}
           />

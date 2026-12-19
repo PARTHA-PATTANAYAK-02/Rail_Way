@@ -10,6 +10,7 @@ import {
   FaMapMarkerAlt,
   FaCalendarAlt,
   FaRoute,
+  FaCamera,
 } from "react-icons/fa";
 import {
   cachedGet,
@@ -21,6 +22,9 @@ import AppHeader from "../components/AppHeader.jsx";
 import Loading from "../components/Loading.jsx";
 import Footer from "../components/Footer.jsx";
 import ErrorDisplay from "../components/ErrorDisplay.jsx";
+import TrainPhotoBanner from "../components/TrainPhotoBanner.jsx";
+import FavoriteButton from "../components/FavoriteButton.jsx";
+import { downloadTrainSnapshot } from "../utils/snapshotCard.js";
 import TrainSearchInput from "../components/TrainSearchInput.jsx";
 import TrainRakeViewer from "../components/TrainRakeViewer.jsx";
 import SearchEmptyState from "../components/SearchEmptyState.jsx";
@@ -164,6 +168,74 @@ export default function CoachComposition() {
               transition={{ duration: 0.3 }}
               className="space-y-5"
             >
+              {/* Scenic Train-Family Photo Hero Banner + Pin + Share PNG */}
+              <TrainPhotoBanner
+                trainName={data.trainName || "Express Service"}
+                trainNumber={data.trainNumber}
+                badge="Coach Layout"
+                subtitle={
+                  data.sourceStation && data.destinationStation
+                    ? `${data.sourceStation.name} (${data.sourceStation.code}) → ${data.destinationStation.name} (${data.destinationStation.code})`
+                    : `${data.totalCoaches || coaches.length} coaches in rake`
+                }
+                actions={
+                  <>
+                    <FavoriteButton
+                      number={data.trainNumber}
+                      name={data.trainName || `Train #${data.trainNumber}`}
+                      route={
+                        data.sourceStation && data.destinationStation
+                          ? `${data.sourceStation.code} → ${data.destinationStation.code}`
+                          : ""
+                      }
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadTrainSnapshot({
+                          kind: "COACH LAYOUT",
+                          trainNumber: data.trainNumber,
+                          trainName: data.trainName || `Train #${data.trainNumber}`,
+                          route:
+                            data.sourceStation && data.destinationStation
+                              ? `${data.sourceStation.name} → ${data.destinationStation.name}`
+                              : "",
+                          accent: "#f59e0b",
+                          stats: [
+                            {
+                              label: "Total Units",
+                              value: `${data.totalCoaches || coaches.length}`,
+                              color: "#fcd34d",
+                            },
+                            {
+                              label: "Selected Coach",
+                              value: selectedCoach?.code || selectedCoach?.position || "—",
+                              color: "#38bdf8",
+                            },
+                            {
+                              label: "Seats / Berths",
+                              value: selectedCoach?.totalBerths
+                                ? `${selectedCoach.totalBerths}`
+                                : "Standard",
+                              color: "#34d399",
+                            },
+                          ],
+                          highlight: `Rake: ${coaches
+                            .slice(0, 12)
+                            .map((c) => c.code || c.label || c.position)
+                            .filter(Boolean)
+                            .join(" • ")}${coaches.length > 12 ? " …" : ""}`,
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-300/45 text-white rp-keep-white cursor-pointer transition-colors"
+                    >
+                      <FaCamera className="w-3 h-3 rp-keep-white" />
+                      <span className="rp-keep-white">Share PNG</span>
+                    </button>
+                  </>
+                }
+              />
+
               {/* Train Summary Banner */}
               <div className="rounded-2xl border border-slate-800/90 bg-[#0b101b]/95 p-5 sm:p-6 shadow-xl">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-800/80">

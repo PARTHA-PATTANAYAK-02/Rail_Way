@@ -1,11 +1,8 @@
 import axios from "axios";
 
 const fetchApi = axios.create({
-  baseURL: "https://api.railradar.in/v1",
-  timeout: 15000,
-  headers: {
-    Authorization: `Bearer ${import.meta.env.VITE_API_KEY}`,
-  },
+  baseURL: "/api/railradar",
+  timeout: 16000,
 });
 
 // Cache TTLs to protect RailRadar free-tier monthly quota (500 req/month)

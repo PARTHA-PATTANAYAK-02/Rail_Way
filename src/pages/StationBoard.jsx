@@ -25,6 +25,7 @@ import Loading from "../components/Loading.jsx";
 import ErrorDisplay from "../components/ErrorDisplay.jsx";
 import StationSearchInput from "../components/StationSearchInput.jsx";
 import WeatherWidget from "../components/WeatherWidget.jsx";
+import FavoriteButton from "../components/FavoriteButton.jsx";
 
 const QUICK_STATIONS = [
   { code: "HWH", label: "Howrah Jn" },
@@ -299,6 +300,12 @@ export default function StationBoard() {
                   <span>Full Timetable</span>
                 </button>
               </div>
+
+              <FavoriteButton
+                type="station"
+                code={activeStation?.code || stationCode}
+                name={activeStation?.name || stationCode}
+              />
 
               <button
                 type="button"

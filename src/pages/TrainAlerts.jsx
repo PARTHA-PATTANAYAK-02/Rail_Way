@@ -20,7 +20,8 @@ import {
   formatTime12,
 } from "../utils/api.js";
 import { useLanguage } from "../context/LanguageContext.jsx";
-import { isGeminiConfigured, summarizeAlertsDigest } from "../utils/gemini.js";
+import { summarizeAlertsDigest } from "../utils/gemini.js";
+import { useServerConfig } from "../utils/serverConfig.js";
 import AppHeader from "../components/AppHeader.jsx";
 import Footer from "../components/Footer.jsx";
 import Loading from "../components/Loading.jsx";
@@ -51,6 +52,7 @@ const TYPE_META = {
 
 export default function TrainAlerts() {
   const { lang } = useLanguage();
+  const { gemini: geminiReady } = useServerConfig();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -148,7 +150,7 @@ export default function TrainAlerts() {
               <button
                 type="button"
                 onClick={handleDigest}
-                disabled={digestLoading || !isGeminiConfigured()}
+                disabled={digestLoading || !geminiReady}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-45 text-xs font-bold text-white rp-keep-white cursor-pointer transition-all"
               >
                 <FaMagic className={`w-3 h-3 rp-keep-white ${digestLoading ? "animate-pulse" : ""}`} />

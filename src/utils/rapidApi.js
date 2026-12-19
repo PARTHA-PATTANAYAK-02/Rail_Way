@@ -1,17 +1,9 @@
 import axios from "axios";
 
-const RAPID_KEY = import.meta.env.VITE_RAPIDAPI_KEY;
-const RAPID_HOST = import.meta.env.VITE_RAPIDAPI_HOST || "irctc1.p.rapidapi.com";
-
-export const hasRapidApi = Boolean(RAPID_KEY && RAPID_HOST);
-
+// All RapidAPI keys stay strictly server-side inside server.js (`/api/rapidapi/*`)
 const rapidClient = axios.create({
-  baseURL: `https://${RAPID_HOST}`,
-  timeout: 15000,
-  headers: {
-    "x-rapidapi-key": RAPID_KEY || "",
-    "x-rapidapi-host": RAPID_HOST,
-  },
+  baseURL: "/api/rapidapi",
+  timeout: 16000,
 });
 
 // Session-level cache so RapidAPI free quota is preserved across page switches
@@ -43,14 +35,13 @@ function writeCache(key, data) {
   }
 }
 
+export const hasRapidApi = true;
+
 /**
  * Official Fare via RapidAPI irctc1 `/api/v2/getFare`
  * Returns `{ general: [...], tatkal: [...] }`
  */
 export async function fetchRapidFare({ trainNo, fromCode, toCode }) {
-  if (!hasRapidApi) {
-    throw new Error("RapidAPI key is not configured.");
-  }
   const cacheKey = `fare_${trainNo}_${fromCode}_${toCode}`;
   const hit = readCache(cacheKey);
   if (hit) return hit;
@@ -83,9 +74,6 @@ export async function fetchRapidSeatAvailability({
   classCode,
   quotaCode = "GN",
 }) {
-  if (!hasRapidApi) {
-    throw new Error("RapidAPI key is not configured.");
-  }
   const cacheKey = `seat_${trainNo}_${fromCode}_${toCode}_${date}_${classCode}_${quotaCode}`;
   const hit = readCache(cacheKey);
   if (hit) return hit;
@@ -143,9 +131,6 @@ export async function fetchRapidSeatAvailability({
  * Live 10-digit PNR Status via RapidAPI irctc1 `/api/v3/getPNRStatus`
  */
 export async function fetchRapidPnrStatus(pnrNumber) {
-  if (!hasRapidApi) {
-    throw new Error("RapidAPI key is not configured.");
-  }
   const cleanPnr = String(pnrNumber).replace(/\D/g, "");
   if (cleanPnr.length !== 10) {
     throw new Error("Please enter a valid 10-digit PNR number.");

@@ -9,7 +9,6 @@
  *   Console or move calls behind a small server-side proxy (`/api/gemini`).
  */
 
-const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const MODEL_CHAIN = [
   "gemini-flash-lite-latest",
   "gemini-3.1-flash-lite-preview",
@@ -37,7 +36,8 @@ const SUMMARY_CACHE_PREFIX = "railo_ai_v1:";
 const SUMMARY_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
 export function isGeminiConfigured() {
-  return Boolean(import.meta.env.VITE_GEMINI_API_KEY?.trim());
+  // Actual server key check happens via useServerConfig() and POST /api/gemini
+  return true;
 }
 
 function readSummaryCache(key) {
@@ -72,27 +72,20 @@ async function generateWithFallback({
   maxOutputTokens = 450,
   temperature = 0.45,
 }) {
-  const apiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim();
-  if (!apiKey) {
-    throw new Error(
-      "Gemini API key is not configured. Add VITE_GEMINI_API_KEY in .env and restart the dev server."
-    );
-  }
-
   let lastStatus = 0;
   let lastMessage = "";
 
   for (const model of MODEL_CHAIN) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 16000);
+    const timer = setTimeout(() => controller.abort(), 18000);
     try {
-      const res = await fetch(`${GEMINI_BASE}/${model}:generateContent`, {
+      const res = await fetch("/api/gemini", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
         },
         body: JSON.stringify({
+          model,
           systemInstruction: systemInstruction
             ? { parts: [{ text: systemInstruction }] }
             : undefined,
@@ -113,6 +106,12 @@ async function generateWithFallback({
         } catch {
           // ignore
         }
+        // Server explicitly reports missing key — stop immediately
+        if (res.status === 503) {
+          throw new Error(
+            lastMessage || "GEMINI_API_KEY is not configured on the server."
+          );
+        }
         // Try next model on rate limit / not found / server hiccup
         if (res.status === 429 || res.status === 404 || res.status >= 500) {
           continue;
@@ -128,6 +127,9 @@ async function generateWithFallback({
 
       if (text) return text;
     } catch (err) {
+      if (err?.message?.includes("GEMINI_API_KEY")) {
+        throw err;
+      }
       if (err?.name === "AbortError") {
         lastMessage = "Request timed out.";
       }
@@ -142,7 +144,7 @@ async function generateWithFallback({
   }
   if (lastStatus === 400 || lastStatus === 401 || lastStatus === 403) {
     throw new Error(
-      lastMessage || "Gemini API key was rejected. Check VITE_GEMINI_API_KEY in .env."
+      lastMessage || "Gemini API key was rejected by server."
     );
   }
   throw new Error(lastMessage || "Unable to reach Gemini AI right now. Please try again.");

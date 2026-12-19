@@ -13,6 +13,7 @@ import {
   FaCouch,
   FaExchangeAlt,
   FaChartBar,
+  FaCamera,
 } from "react-icons/fa";
 import {
   cachedGet,
@@ -29,6 +30,9 @@ import AppHeader from "../components/AppHeader.jsx";
 import Loading from "../components/Loading.jsx";
 import Footer from "../components/Footer.jsx";
 import ErrorDisplay from "../components/ErrorDisplay.jsx";
+import TrainPhotoBanner from "../components/TrainPhotoBanner.jsx";
+import FavoriteButton from "../components/FavoriteButton.jsx";
+import { downloadTrainSnapshot } from "../utils/snapshotCard.js";
 import TrainSearchInput from "../components/TrainSearchInput.jsx";
 import SearchEmptyState from "../components/SearchEmptyState.jsx";
 
@@ -191,6 +195,61 @@ export default function TrainSchedule() {
               transition={{ duration: 0.3 }}
               className="space-y-5"
             >
+              {/* Scenic Train-Family Photo Hero Banner + Pin + Share PNG */}
+              <TrainPhotoBanner
+                trainName={train.name}
+                trainNumber={train.number}
+                badge={train.category || train.type || "Timetable"}
+                subtitle={`${train.source?.name || train.source?.code || ""} → ${
+                  train.destination?.name || train.destination?.code || ""
+                } • ${train.totalHalts || route.length} halts`}
+                actions={
+                  <>
+                    <FavoriteButton
+                      number={train.number}
+                      name={train.name}
+                      route={`${train.source?.code || ""} → ${train.destination?.code || ""}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadTrainSnapshot({
+                          kind: "TIMETABLE",
+                          trainNumber: train.number,
+                          trainName: train.name,
+                          route: `${train.source?.name || train.source?.code || ""} → ${
+                            train.destination?.name || train.destination?.code || ""
+                          }`,
+                          accent: "#f97316",
+                          stats: [
+                            {
+                              label: "Total Halts",
+                              value: `${train.totalHalts || route.length}`,
+                              color: "#fb923c",
+                            },
+                            {
+                              label: "Distance",
+                              value: train.distanceKm ? `${train.distanceKm} km` : "—",
+                              color: "#38bdf8",
+                            },
+                            {
+                              label: "Category",
+                              value: train.category || train.type || "Express",
+                              color: "#fcd34d",
+                            },
+                          ],
+                          highlight: `First Departure: ${route[0]?.station?.code || train.source?.code || ""} • Terminus: ${route[route.length - 1]?.station?.code || train.destination?.code || ""}`,
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl bg-orange-500/20 hover:bg-orange-500/35 border border-orange-300/45 text-white rp-keep-white cursor-pointer transition-colors"
+                    >
+                      <FaCamera className="w-3 h-3 rp-keep-white" />
+                      <span className="rp-keep-white">Share PNG</span>
+                    </button>
+                  </>
+                }
+              />
+
               {/* Train Hero */}
               <div className="rounded-2xl border border-slate-800/90 bg-[#0b101b]/95 p-5 sm:p-6 shadow-2xl">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-800/80">

@@ -3,17 +3,22 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   FaArrowRight,
+  FaCheck,
   FaCloud,
+  FaCopy,
   FaCouch,
   FaMagic,
+  FaMicrophone,
   FaPaperPlane,
   FaRoute,
+  FaStop,
   FaTimes,
   FaTrain,
   FaTrash,
 } from "react-icons/fa";
 import { useTheme } from "../context/ThemeContext.jsx";
-import { askRailoAI, isGeminiConfigured } from "../utils/gemini.js";
+import { askRailoAI } from "../utils/gemini.js";
+import { useServerConfig } from "../utils/serverConfig.js";
 
 const STARTERS = [
   {
@@ -51,6 +56,32 @@ const INITIAL_MSG = {
   text: "Hi! Ami **Railo AI**. Banglish, বাংলা, Hindi ba English-e Indian Railways niye jekono proshno koro — berth guide, class comparison, route tips ba transfer advice.",
   actions: [],
 };
+
+const HISTORY_KEY = "railo_ai_history_v1";
+const VOICE_LANGS = [
+  { code: "en-IN", label: "EN", title: "Voice: English (India)" },
+  { code: "bn-IN", label: "বাং", title: "Voice: Bengali (India)" },
+  { code: "hi-IN", label: "HI", title: "Voice: Hindi (India)" },
+];
+
+function loadSavedMessages() {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    if (!raw) return [INITIAL_MSG];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed.slice(-30);
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return [INITIAL_MSG];
+}
+
+function getSpeechRecognition() {
+  if (typeof window === "undefined") return null;
+  return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+}
 
 /** Safe inline bold formatter without dangerouslySetInnerHTML */
 function renderInlineBold(text) {
@@ -106,15 +137,54 @@ export default function RailoAIAssistant() {
 
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
-  const [messages, setMessages] = useState([INITIAL_MSG]);
+  const [messages, setMessages] = useState(loadSavedMessages);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [copiedIdx, setCopiedIdx] = useState(null);
+  const [listening, setListening] = useState(false);
+  const [voiceLang, setVoiceLang] = useState("en-IN");
 
   const containerRef = useRef(null);
   const endRef = useRef(null);
   const inputRef = useRef(null);
+  const recognitionRef = useRef(null);
 
-  const configured = isGeminiConfigured();
+  const { gemini: configured } = useServerConfig();
+  const voiceSupported = Boolean(getSpeechRecognition());
+
+  // Persist chat history in localStorage (last 30 messages)
+  useEffect(() => {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(messages.slice(-30)));
+    } catch {
+      // ignore quota/private-mode errors
+    }
+  }, [messages]);
+
+  // Stop active microphone cleanly when widget closes or unmounts
+  useEffect(() => {
+    if (!open && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+      setListening(false);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, []);
 
   // Scroll to newest message smoothly
   useEffect(() => {
@@ -193,7 +263,82 @@ export default function RailoAIAssistant() {
   const handleClear = () => {
     setMessages([INITIAL_MSG]);
     setError("");
+    try {
+      localStorage.removeItem(HISTORY_KEY);
+    } catch {
+      // ignore
+    }
     inputRef.current?.focus();
+  };
+
+  const handleCopy = async (text, idx) => {
+    try {
+      await navigator.clipboard.writeText(String(text || "").replace(/\*\*/g, ""));
+      setCopiedIdx(idx);
+      setTimeout(() => {
+        setCopiedIdx((cur) => (cur === idx ? null : cur));
+      }, 1500);
+    } catch {
+      // clipboard blocked — fail quietly
+    }
+  };
+
+  const toggleVoice = () => {
+    const SpeechRec = getSpeechRecognition();
+    if (!SpeechRec) {
+      setError("Voice input is not supported in this browser. Try Chrome or Edge.");
+      return;
+    }
+
+    if (listening && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      setListening(false);
+      return;
+    }
+
+    setError("");
+    const rec = new SpeechRec();
+    rec.lang = voiceLang;
+    rec.interimResults = true;
+    rec.continuous = false;
+
+    const baseText = input.trim();
+    rec.onstart = () => setListening(true);
+    rec.onresult = (event) => {
+      let transcript = "";
+      for (let i = 0; i < event.results.length; i += 1) {
+        transcript += event.results[i][0].transcript;
+      }
+      const next = baseText ? `${baseText} ${transcript.trim()}` : transcript.trim();
+      setInput(next);
+    };
+    rec.onerror = (event) => {
+      setListening(false);
+      recognitionRef.current = null;
+      if (event.error === "not-allowed") {
+        setError("Microphone permission denied. Allow mic access in browser settings.");
+      } else if (event.error !== "aborted" && event.error !== "no-speech") {
+        setError("Could not capture voice input. Please try again.");
+      }
+    };
+    rec.onend = () => {
+      setListening(false);
+      recognitionRef.current = null;
+      inputRef.current?.focus();
+    };
+
+    recognitionRef.current = rec;
+    try {
+      rec.start();
+    } catch {
+      setListening(false);
+      recognitionRef.current = null;
+      setError("Unable to start microphone right now.");
+    }
   };
 
   return (
@@ -277,7 +422,7 @@ export default function RailoAIAssistant() {
                     >
                       {configured
                         ? "Banglish • বাংলা • English"
-                        : "Add VITE_GEMINI_API_KEY in .env"}
+                        : "Add GEMINI_API_KEY on server"}
                     </p>
                   </div>
                 </div>
@@ -348,7 +493,7 @@ export default function RailoAIAssistant() {
                         }`}
                       >
                         <div
-                          className={`rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed space-y-1 ${
+                          className={`group/msg relative rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed space-y-1 ${
                             isUser
                               ? "bg-gradient-to-br from-indigo-600 to-violet-600 text-white rp-keep-white rounded-br-md shadow-md shadow-indigo-500/20"
                               : isDark
@@ -359,14 +504,41 @@ export default function RailoAIAssistant() {
                           {renderFormattedMessage(msg.text, isDark)}
                         </div>
 
-                        {!isUser && msg.actions?.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 mt-2">
-                            {msg.actions.map((act) => (
+                        {!isUser && i > 0 && (
+                          <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(msg.text, i)}
+                              title="Copy reply"
+                              className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-lg border transition-colors cursor-pointer ${
+                                copiedIdx === i
+                                  ? isDark
+                                    ? "bg-emerald-500/20 border-emerald-400/40 text-emerald-300"
+                                    : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                                  : isDark
+                                    ? "bg-white/[0.04] hover:bg-white/[0.09] border-white/10 text-slate-400 hover:text-slate-200"
+                                    : "bg-white hover:bg-slate-100 border-slate-200 text-slate-500 hover:text-slate-700"
+                              }`}
+                            >
+                              {copiedIdx === i ? (
+                                <>
+                                  <FaCheck className="w-2.5 h-2.5" />
+                                  <span>Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <FaCopy className="w-2.5 h-2.5" />
+                                  <span>Copy</span>
+                                </>
+                              )}
+                            </button>
+
+                            {msg.actions?.map((act) => (
                               <Link
                                 key={`${act.label}-${act.to}`}
                                 to={act.to}
                                 onClick={() => setOpen(false)}
-                                className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-xl border transition-all hover:-translate-y-px ${
+                                className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-xl border transition-all hover:-translate-y-px ${
                                   isDark
                                     ? "bg-indigo-500/16 hover:bg-indigo-500/28 border-indigo-400/35 text-indigo-200"
                                     : "bg-indigo-50 hover:bg-indigo-100 border-indigo-200 text-indigo-700"
@@ -482,7 +654,7 @@ export default function RailoAIAssistant() {
                 <div ref={endRef} />
               </div>
 
-              {/* Dual-Theme Composer */}
+              {/* Dual-Theme Composer with Voice Input */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -494,11 +666,56 @@ export default function RailoAIAssistant() {
                     : "bg-white border-slate-200/85"
                 }`}
               >
+                {voiceSupported && (
+                  <div className="flex items-center justify-between mb-2 px-0.5">
+                    <div className="flex items-center gap-1">
+                      <span
+                        className={`text-[9.5px] font-mono uppercase tracking-wider mr-1 ${
+                          isDark ? "text-slate-500" : "text-slate-400"
+                        }`}
+                      >
+                        Mic:
+                      </span>
+                      {VOICE_LANGS.map((vl) => {
+                        const selected = voiceLang === vl.code;
+                        return (
+                          <button
+                            key={vl.code}
+                            type="button"
+                            title={vl.title}
+                            onClick={() => setVoiceLang(vl.code)}
+                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border transition-colors cursor-pointer ${
+                              selected
+                                ? isDark
+                                  ? "bg-indigo-500/25 border-indigo-400/50 text-indigo-200"
+                                  : "bg-indigo-50 border-indigo-300 text-indigo-700"
+                                : isDark
+                                  ? "border-white/10 text-slate-400 hover:text-slate-200"
+                                  : "border-slate-200 text-slate-500 hover:text-slate-800"
+                            }`}
+                          >
+                            {vl.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {listening && (
+                      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-rose-500 animate-pulse">
+                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                        Listening...
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 <div
-                  className={`flex items-center gap-2 rounded-2xl border px-3 py-1.5 transition-all ${
-                    isDark
-                      ? "bg-white/[0.06] border-white/12 focus-within:border-indigo-400/70 focus-within:ring-2 focus-within:ring-indigo-500/20"
-                      : "bg-slate-50 border-slate-200 focus-within:bg-white focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-500/15"
+                  className={`flex items-center gap-1.5 rounded-2xl border px-3 py-1.5 transition-all ${
+                    listening
+                      ? "border-rose-400 ring-2 ring-rose-500/25 " +
+                        (isDark ? "bg-rose-500/10" : "bg-rose-50/70")
+                      : isDark
+                        ? "bg-white/[0.06] border-white/12 focus-within:border-indigo-400/70 focus-within:ring-2 focus-within:ring-indigo-500/20"
+                        : "bg-slate-50 border-slate-200 focus-within:bg-white focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-500/15"
                   }`}
                 >
                   <input
@@ -508,9 +725,11 @@ export default function RailoAIAssistant() {
                     onChange={(e) => setInput(e.target.value)}
                     disabled={loading || !configured}
                     placeholder={
-                      configured
-                        ? "Ask in Banglish, বাংলা or English..."
-                        : "Set VITE_GEMINI_API_KEY first"
+                      listening
+                        ? "Speak now..."
+                        : configured
+                          ? "Ask or tap mic (EN / বাং / HI)..."
+                          : "Set GEMINI_API_KEY on server"
                     }
                     className={`bg-transparent text-xs focus:outline-none flex-1 min-w-0 ${
                       isDark
@@ -518,6 +737,26 @@ export default function RailoAIAssistant() {
                         : "text-slate-900 placeholder-slate-400"
                     }`}
                   />
+                  <button
+                    type="button"
+                    onClick={toggleVoice}
+                    disabled={loading || !configured}
+                    title={listening ? "Stop listening" : "Voice input"}
+                    aria-label={listening ? "Stop voice input" : "Start voice input"}
+                    className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 transition-all cursor-pointer disabled:opacity-35 ${
+                      listening
+                        ? "bg-rose-500 border-rose-400 text-white rp-keep-white animate-pulse shadow-md shadow-rose-500/35"
+                        : isDark
+                          ? "bg-white/[0.06] hover:bg-indigo-500/25 border-white/12 text-slate-300 hover:text-indigo-200"
+                          : "bg-white hover:bg-indigo-50 border-slate-200 text-slate-500 hover:text-indigo-600"
+                    }`}
+                  >
+                    {listening ? (
+                      <FaStop className="w-2.5 h-2.5 rp-keep-white" />
+                    ) : (
+                      <FaMicrophone className="w-3 h-3" />
+                    )}
+                  </button>
                   <button
                     type="submit"
                     disabled={loading || !input.trim() || !configured}
@@ -533,7 +772,7 @@ export default function RailoAIAssistant() {
                       isDark ? "text-slate-500" : "text-slate-400"
                     }`}
                   >
-                    Tips only — verify live data on Railo.
+                    Chat saved locally • verify live data on Railo.
                   </span>
                   <span
                     className={`hidden sm:inline text-[9px] font-mono px-1.5 py-0.5 rounded border ${

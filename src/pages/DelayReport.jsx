@@ -20,7 +20,8 @@ import {
   formatTime12,
   withLang,
 } from "../utils/api.js";
-import { isGeminiConfigured, summarizeDelayRisk } from "../utils/gemini.js";
+import { summarizeDelayRisk } from "../utils/gemini.js";
+import { useServerConfig } from "../utils/serverConfig.js";
 import { useLanguage } from "../context/LanguageContext.jsx";
 import AppHeader from "../components/AppHeader.jsx";
 import Footer from "../components/Footer.jsx";
@@ -31,6 +32,7 @@ import SearchEmptyState from "../components/SearchEmptyState.jsx";
 
 export default function DelayReport() {
   const { lang } = useLanguage();
+  const { gemini: geminiReady } = useServerConfig();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTrain = searchParams.get("train") || "";
 
@@ -323,7 +325,7 @@ export default function DelayReport() {
                     <button
                       type="button"
                       onClick={handleAiInsight}
-                      disabled={aiLoading || !isGeminiConfigured()}
+                      disabled={aiLoading || !geminiReady}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-45 text-xs font-bold text-white rp-keep-white cursor-pointer transition-all"
                     >
                       <FaMagic className="w-2.5 h-2.5 rp-keep-white" />
@@ -337,9 +339,9 @@ export default function DelayReport() {
                     </button>
                   </div>
 
-                  {!isGeminiConfigured() && (
+                  {!geminiReady && (
                     <p className="text-[11px] text-slate-500 mt-2">
-                      Add <code className="font-mono">VITE_GEMINI_API_KEY</code> in <code className="font-mono">.env</code> to enable AI insights.
+                      Add <code className="font-mono">GEMINI_API_KEY</code> on the server to enable AI insights.
                     </p>
                   )}
 

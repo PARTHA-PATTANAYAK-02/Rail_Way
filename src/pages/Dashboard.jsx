@@ -27,6 +27,7 @@ import { cachedGet, CACHE_TTL, extractTrainNumber } from "../utils/api.js";
 import Footer from "../components/Footer.jsx";
 import TrainSearchInput from "../components/TrainSearchInput.jsx";
 import GlassSegmented from "../components/GlassSegmented.jsx";
+import MyFavoritesCard from "../components/MyFavoritesCard.jsx";
 
 const SERVICES = [
   {
@@ -622,6 +623,9 @@ export default function Dashboard({ ready = true }) {
             );
           })}
         </section>
+
+        {/* Pinned Trains & Stations (Zero API Quota) */}
+        <MyFavoritesCard />
 
         {/* Bottom Split: All 14 Module Cards (Image 6) + Live Activity Feed (Image 1) */}
         <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-5 items-start">

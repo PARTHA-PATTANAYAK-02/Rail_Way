@@ -23,6 +23,8 @@ import {
   FaClock,
   FaSun,
   FaMoon,
+  FaSuitcaseRolling,
+  FaDownload,
 } from "react-icons/fa";
 import {
   SUPPORTED_LANGUAGES,
@@ -54,6 +56,7 @@ const NAV_GROUPS = [
       { to: "/schedule", label: "Timetable", icon: FaCalendarAlt },
       { to: "/delay", label: "Delay Report", icon: FaChartBar },
       { to: "/explore", label: "Train Explorer", icon: FaThLarge },
+      { to: "/trips", label: "My Trips", icon: FaSuitcaseRolling },
     ],
   },
   {
@@ -165,10 +168,38 @@ export default function AppShell({ children, ready = true, firstLoad = false }) 
     }
   });
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState(null);
   const desktopNavRef = useRef(null);
   const mobileNavRef = useRef(null);
   const mainPanelRef = useRef(null);
   const activeAnimRef = useRef(null);
+
+  // Listen for PWA install prompt (Chrome / Edge / Android)
+  useEffect(() => {
+    const onPrompt = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    const onInstalled = () => setInstallPrompt(null);
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (!installPrompt) return;
+    try {
+      await installPrompt.prompt();
+      await installPrompt.userChoice;
+    } catch {
+      // ignore cancelled prompt
+    } finally {
+      setInstallPrompt(null);
+    }
+  };
 
   // Auto-scroll sidebar smoothly so active route item is always visible
   useEffect(() => {
@@ -492,6 +523,18 @@ export default function AppShell({ children, ready = true, firstLoad = false }) 
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0">
+              {installPrompt && (
+                <button
+                  type="button"
+                  onClick={handleInstallApp}
+                  title="Install Railo App"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white rp-keep-white text-[11px] font-bold shadow-md shadow-indigo-500/25 cursor-pointer transition-all"
+                >
+                  <FaDownload className="w-2.5 h-2.5 rp-keep-white" />
+                  <span className="hidden sm:inline rp-keep-white">Install</span>
+                </button>
+              )}
+
               <LiveClockBadge />
 
               <AnimatedThemeButton theme={theme} onToggle={toggleTheme} />

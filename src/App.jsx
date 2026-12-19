@@ -15,6 +15,7 @@ import TrainAlerts from "./pages/TrainAlerts";
 import DelayReport from "./pages/DelayReport";
 import JourneyPlanner from "./pages/JourneyPlanner";
 import TrainExplorer from "./pages/TrainExplorer";
+import MyTrips from "./pages/MyTrips";
 import PnrStatus from "./pages/PnrStatus";
 import ErrorPage from "./pages/ErrorPage";
 import ScrollToTop from "./components/ScrollToTop";
@@ -78,6 +79,7 @@ function App() {
           <Route path="/delay" element={<DelayReport />} />
           <Route path="/planner" element={<JourneyPlanner />} />
           <Route path="/explore" element={<TrainExplorer />} />
+          <Route path="/trips" element={<MyTrips />} />
           <Route path="/pnr" element={<PnrStatus />} />
           <Route path="/schedule" element={<TrainSchedule />} />
           <Route

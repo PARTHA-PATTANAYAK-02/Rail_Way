@@ -16,6 +16,7 @@ import {
   FaArrowRight,
   FaFlagCheckered,
   FaCircle,
+  FaCamera,
   FaCalendarAlt,
   FaCouch,
   FaChartBar,
@@ -35,6 +36,9 @@ import AppHeader from "../components/AppHeader.jsx";
 import Loading from "../components/Loading.jsx";
 import Footer from "../components/Footer.jsx";
 import ErrorDisplay from "../components/ErrorDisplay.jsx";
+import TrainPhotoBanner from "../components/TrainPhotoBanner.jsx";
+import FavoriteButton from "../components/FavoriteButton.jsx";
+import { downloadTrainSnapshot } from "../utils/snapshotCard.js";
 import TrainSearchInput from "../components/TrainSearchInput.jsx";
 import WeatherWidget from "../components/WeatherWidget.jsx";
 import SearchEmptyState from "../components/SearchEmptyState.jsx";
@@ -356,6 +360,69 @@ export default function LiveTrain() {
                   </button>
                 </div>
               )}
+
+              {/* Scenic Train-Family Photo Hero Banner + Pin + Share PNG */}
+              <TrainPhotoBanner
+                trainName={data.trainName || train.name}
+                trainNumber={data.trainNumber || train.number}
+                badge={train.type || "Live Tracking"}
+                subtitle={`${train.source?.name || train.source?.code || ""} → ${
+                  train.destination?.name || train.destination?.code || ""
+                } • ${train.totalHalts || route.length} halts`}
+                actions={
+                  <>
+                    <FavoriteButton
+                      number={data.trainNumber || train.number}
+                      name={data.trainName || train.name}
+                      route={`${train.source?.code || ""} → ${train.destination?.code || ""}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadTrainSnapshot({
+                          kind: "LIVE STATUS",
+                          trainNumber: data.trainNumber || train.number,
+                          trainName: data.trainName || train.name,
+                          route: `${train.source?.name || train.source?.code || ""} → ${
+                            train.destination?.name || train.destination?.code || ""
+                          }`,
+                          accent: "#10b981",
+                          stats: [
+                            {
+                              label: "Current Delay",
+                              value:
+                                Number(data.overallDelayMinutes || 0) > 0
+                                  ? `+${data.overallDelayMinutes} min`
+                                  : "On Time",
+                              color:
+                                Number(data.overallDelayMinutes || 0) > 15
+                                  ? "#fb7185"
+                                  : "#34d399",
+                            },
+                            {
+                              label: "Total Halts",
+                              value: `${train.totalHalts || route.length}`,
+                              color: "#38bdf8",
+                            },
+                            {
+                              label: "Train Type",
+                              value: train.type || "Express",
+                              color: "#fcd34d",
+                            },
+                          ],
+                          highlight: data.currentStationName
+                            ? `Current: ${data.currentStationName} (${data.currentStationCode || ""})`
+                            : "Live telemetry snapshot from Railo",
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-300/45 text-white rp-keep-white cursor-pointer transition-colors"
+                    >
+                      <FaCamera className="w-3 h-3 rp-keep-white" />
+                      <span className="rp-keep-white">Share PNG</span>
+                    </button>
+                  </>
+                }
+              />
 
               {/* Hero Cockpit Card */}
               <div className="rounded-2xl border border-slate-800/90 bg-[#0b101b]/95 p-5 sm:p-6 shadow-2xl">
