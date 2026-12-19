@@ -299,6 +299,8 @@ export default function PlatformPosition() {
                 platformNumber={platformNo}
                 stationName={`${stationTitle} (${stationCode})`}
                 reversal={Boolean(platformData.reversal)}
+                trainName={platformData.trainName || trainMeta?.name || ""}
+                trainNumber={platformData.trainNumber || activeTrainNum}
                 accent="rose"
               />
             </motion.div>

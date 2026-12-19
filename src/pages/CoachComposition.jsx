@@ -249,6 +249,8 @@ export default function CoachComposition() {
                 blueprints={data.blueprints}
                 selectedCoach={selectedCoach}
                 onSelectCoach={setSelectedCoach}
+                trainName={data.trainName}
+                trainNumber={data.trainNumber}
                 accent="amber"
               />
             </motion.div>
