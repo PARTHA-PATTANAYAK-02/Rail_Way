@@ -749,8 +749,8 @@ html[data-theme="light"] .rp-page-theme main .text-teal-400:not(.rp-keep-white) 
   color: #0f766e !important;
 }
 
-html[data-theme="light"] .rp-page-theme main input,
-html[data-theme="light"] .rp-page-theme main select {
+html[data-theme="light"] .rp-page-theme main input:not(.rp-keep-white),
+html[data-theme="light"] .rp-page-theme main select:not(.rp-keep-white) {
   color: #0f172a !important;
 }
 html[data-theme="light"] .rp-page-theme main tbody tr:hover {
