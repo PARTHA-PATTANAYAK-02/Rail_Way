@@ -369,6 +369,8 @@ export default function Dashboard({ ready = true }) {
   const navigate = useNavigate();
   const [quickTrain, setQuickTrain] = useState("");
   const [quickMode, setQuickMode] = useState("live");
+  const [quickError, setQuickError] = useState("");
+  const [shakeKey, setShakeKey] = useState(0);
   const [excSummary, setExcSummary] = useState(null);
   const [recentAlerts, setRecentAlerts] = useState([]);
 
@@ -399,9 +401,15 @@ export default function Dashboard({ ready = true }) {
     e.preventDefault();
     const num = extractTrainNumber(quickTrain);
     if (!num) {
-      navigate(`/${quickMode}`);
+      setQuickError(
+        quickTrain.trim()
+          ? "Please select a train from the suggestions or enter a 4–5 digit train number."
+          : "Please enter a train name or number (e.g. 12301) first."
+      );
+      setShakeKey((k) => k + 1);
       return;
     }
+    setQuickError("");
     navigate(`/${quickMode}?train=${encodeURIComponent(num)}`);
   };
 
@@ -481,28 +489,49 @@ export default function Dashboard({ ready = true }) {
             </div>
 
             {/* Full-Width Search Bar (Dropdown floats cleanly over KPI cards below!) */}
-            <form
-              onSubmit={handleQuickLaunch}
-              className="rp-search-box relative z-40 p-1.5 rounded-2xl shadow-[0_14px_30px_-8px_rgba(30,27,75,0.4)] flex flex-col sm:flex-row items-stretch gap-2"
-            >
-              <div className="flex-1 flex items-center px-1">
-                <TrainSearchInput
-                  trainNumber={quickTrain}
-                  setTrainNumber={setQuickTrain}
-                  onSelectTrain={(t) =>
-                    navigate(`/${quickMode}?train=${encodeURIComponent(t.number)}`)
-                  }
-                  placeholder="Search train name or number (e.g. 12301, Rajdhani)..."
-                />
-              </div>
-              <button
-                type="submit"
-                className="h-11 px-6 rounded-xl grad-pink text-white font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer shrink-0 hover:opacity-95 transition-opacity"
+            <div className="relative z-40">
+              <motion.form
+                key={shakeKey}
+                onSubmit={handleQuickLaunch}
+                animate={shakeKey > 0 ? { x: [0, -7, 7, -4, 4, 0] } : undefined}
+                transition={{ duration: 0.34, ease: "easeInOut" }}
+                className={`rp-search-box p-1.5 rounded-2xl shadow-[0_14px_30px_-8px_rgba(30,27,75,0.4)] flex flex-col sm:flex-row items-stretch gap-2 ${
+                  quickError ? "ring-2 ring-rose-300/80" : ""
+                }`}
               >
-                <FaSearch className="w-3.5 h-3.5" />
-                <span>Track Now</span>
-              </button>
-            </form>
+                <div className="flex-1 flex items-center px-1">
+                  <TrainSearchInput
+                    trainNumber={quickTrain}
+                    setTrainNumber={(val) => {
+                      setQuickTrain(val);
+                      if (quickError) setQuickError("");
+                    }}
+                    onSelectTrain={(t) => {
+                      setQuickError("");
+                      navigate(`/${quickMode}?train=${encodeURIComponent(t.number)}`);
+                    }}
+                    placeholder="Search train name or number (e.g. 12301, Rajdhani)..."
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="h-11 px-6 rounded-xl grad-pink text-white font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer shrink-0 hover:opacity-95 transition-opacity"
+                >
+                  <FaSearch className="w-3.5 h-3.5" />
+                  <span>Track Now</span>
+                </button>
+              </motion.form>
+
+              {quickError && (
+                <p
+                  role="alert"
+                  className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/25 border border-rose-200/45 text-white text-[11px] font-semibold"
+                >
+                  <FaExclamationTriangle className="w-3 h-3 text-amber-200 shrink-0" />
+                  <span>{quickError}</span>
+                </p>
+              )}
+            </div>
           </motion.section>
 
           {/* Right Analog Clock Widget */}

@@ -508,15 +508,18 @@ export default function AppShell({ children, ready = true, firstLoad = false }) 
             </div>
           </motion.header>
 
-          <motion.div
+          <div
             key={pathname}
-            initial={pathname === "/" ? false : { opacity: 0, y: 12 }}
-            animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
-            transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-            className={`flex-1 min-w-0 ${pathname === "/" ? "" : "rp-page-theme"}`}
+            className={`flex-1 min-w-0 ${
+              pathname === "/"
+                ? ""
+                : ready
+                  ? "rp-page-theme"
+                  : "rp-page-theme rp-page-staged"
+            }`}
           >
             {children}
-          </motion.div>
+          </div>
         </motion.div>
       </div>
     </>
