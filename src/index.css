@@ -1,0 +1,957 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* ================================
+   Theme Tokens (Zero-Lag Switching)
+   ================================ */
+:root,
+html[data-theme="light"] {
+  color-scheme: light;
+  --rp-bg: #eef2f8;
+  --rp-canvas: #fafbff;
+  --rp-canvas-border: rgba(226, 232, 240, 0.95);
+  --rp-header: #ffffff;
+  --rp-header-border: #e2e8f0;
+  --rp-card: #ffffff;
+  --rp-card-2: #f8faff;
+  --rp-card-border: #e2e8f0;
+  --rp-well: #f1f5f9;
+  --rp-well-border: #e2e8f0;
+  --rp-text: #0f172a;
+  --rp-text-muted: #475569;
+  --rp-text-soft: #64748b;
+  --rp-shadow: 0 6px 18px -8px rgba(71, 85, 105, 0.14), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --rp-shadow-hover: 0 12px 26px -10px rgba(79, 70, 229, 0.2), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --rp-sidebar-bg: linear-gradient(180deg, #5b4bb7 0%, #4338ca 55%, #312770 100%);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --rp-bg: #0f1117;
+  --rp-canvas: rgba(20, 22, 31, 0.54);
+  --rp-canvas-border: rgba(255, 255, 255, 0.08);
+  --rp-header: rgba(22, 24, 34, 0.68);
+  --rp-header-border: rgba(255, 255, 255, 0.07);
+  --rp-card: rgba(30, 33, 46, 0.58);
+  --rp-card-2: rgba(22, 24, 34, 0.52);
+  --rp-card-border: rgba(255, 255, 255, 0.08);
+  --rp-well: rgba(12, 14, 20, 0.44);
+  --rp-well-border: rgba(255, 255, 255, 0.1);
+  --rp-text: #f8fafc;
+  --rp-text-muted: #e2e8f0;
+  --rp-text-soft: #b8c2d4;
+  --rp-shadow:
+    0 12px 28px -12px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  --rp-shadow-hover:
+    0 18px 36px -12px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.14);
+  --rp-sidebar-bg: linear-gradient(
+    180deg,
+    rgba(36, 39, 56, 0.92) 0%,
+    rgba(21, 23, 34, 0.94) 58%,
+    rgba(14, 16, 25, 0.96) 100%
+  );
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--rp-bg);
+  }
+
+  html[data-theme="light"],
+  html[data-theme="light"] body {
+    background-color: #eef2f8 !important;
+    color: #0f172a !important;
+  }
+
+  html[data-theme="dark"],
+  html[data-theme="dark"] body {
+    background-color: #0f1117 !important;
+    color: #f8fafc !important;
+    scrollbar-color: rgba(255, 255, 255, 0.22) #0f1117;
+  }
+
+  /* NO background-attachment: fixed! That caused severe Chrome scroll lag. */
+  body {
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background-color: rgba(124, 58, 237, 0.25);
+    color: inherit;
+  }
+}
+
+/* Lightweight ambient backdrop layer (GPU-friendly, never repaints on scroll) */
+.rp-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  contain: strict;
+}
+
+html[data-theme="light"] .rp-backdrop {
+  background:
+    radial-gradient(circle at 10% 10%, rgba(167, 139, 250, 0.16), transparent 40%),
+    radial-gradient(circle at 90% 10%, rgba(244, 114, 182, 0.13), transparent 36%),
+    radial-gradient(circle at 80% 90%, rgba(56, 189, 248, 0.14), transparent 40%),
+    #eef2f8;
+}
+
+/* Circular View Transition Theme Ripple (smooth GPU animation!) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* Top Bar Clock Pill */
+.rp-clock-pill {
+  background-color: var(--rp-well);
+  border: 1px solid var(--rp-well-border);
+  color: var(--rp-text);
+}
+.rp-clock-ist {
+  color: var(--rp-text-soft);
+}
+
+/* Single Animated Theme Button */
+.rp-theme-btn {
+  background-color: var(--rp-well);
+  border: 1px solid var(--rp-well-border);
+  box-shadow: var(--rp-shadow);
+  transition: transform 0.16s ease-out, background-color 0.2s ease, border-color 0.2s ease;
+}
+.rp-theme-btn:hover {
+  transform: scale(1.07);
+}
+.rp-theme-btn:active {
+  transform: scale(0.94);
+}
+
+/* Segmented text contrast for Light & Dark */
+html[data-theme="light"] .rp-seg-active-text {
+  color: #4338ca;
+}
+html[data-theme="light"] .rp-seg-idle-text {
+  color: #64748b;
+}
+html[data-theme="light"] .rp-seg-idle-text:hover {
+  color: #0f172a;
+}
+html[data-theme="dark"] .rp-seg-active-text {
+  color: #e0e7ff;
+}
+html[data-theme="dark"] .rp-seg-idle-text {
+  color: #94a3b8;
+}
+html[data-theme="dark"] .rp-seg-idle-text:hover {
+  color: #f8fafc;
+}
+html[data-theme="dark"] .liquid-pill-thumb {
+  background: linear-gradient(180deg, #4338ca, #3730a3);
+  border-color: rgba(165, 180, 252, 0.35);
+}
+
+/* Active Sidebar Item (clean contrast in both themes!) */
+html[data-theme="light"] .rp-nav-active {
+  background-color: #ffffff;
+  color: #4338ca;
+}
+html[data-theme="light"] .rp-nav-active-text {
+  color: #4338ca;
+}
+html[data-theme="light"] .rp-nav-active-icon {
+  color: #4f46e5;
+}
+html[data-theme="dark"] .rp-nav-active {
+  background: linear-gradient(90deg, rgba(99, 102, 241, 0.42), rgba(139, 92, 246, 0.3));
+  border: 1px solid rgba(129, 140, 248, 0.4);
+  color: #ffffff;
+  box-shadow: 0 4px 14px -4px rgba(99, 102, 241, 0.45);
+}
+html[data-theme="dark"] .rp-nav-active-text {
+  color: #ffffff;
+}
+html[data-theme="dark"] .rp-nav-active-icon {
+  color: #a5b4fc;
+}
+
+/* Hero Search Box & Live Badge in Light & Dark */
+.rp-search-box {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+html[data-theme="dark"] .rp-search-box {
+  background-color: #111a2b;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #f1f5f9;
+}
+html[data-theme="dark"] .rp-search-box input {
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] .rp-search-box input::placeholder {
+  color: #64748b !important;
+}
+
+html[data-theme="light"] .rp-badge-live {
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #047857;
+}
+html[data-theme="dark"] .rp-badge-live {
+  background-color: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.32);
+  color: #6ee7b7;
+}
+
+/* Dark mode polish for Dashboard light cards & remaining badges */
+html[data-theme="dark"] main h2.text-slate-900,
+html[data-theme="dark"] main h3.text-slate-900 {
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] .bg-indigo-50 {
+  background-color: rgba(99, 102, 241, 0.16) !important;
+  border-color: rgba(129, 140, 248, 0.28) !important;
+  color: #c7d2fe !important;
+}
+html[data-theme="dark"] .card-3d .hover\:bg-slate-50:hover {
+  background-color: rgba(30, 41, 59, 0.65) !important;
+}
+html[data-theme="dark"] .btn-3d-orb {
+  background-color: #232738;
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #c7d2fe;
+}
+/* Unified Midnight Graphite Liquid Glass Theme — Dark Mode ONLY */
+html[data-theme="dark"] .rp-backdrop {
+  background:
+    radial-gradient(ellipse 75% 50% at 15% 15%, rgba(124, 92, 255, 0.22), transparent 55%),
+    radial-gradient(ellipse 65% 50% at 88% 18%, rgba(236, 72, 153, 0.14), transparent 52%),
+    radial-gradient(ellipse 75% 55% at 55% 95%, rgba(148, 163, 184, 0.2), transparent 62%),
+    linear-gradient(180deg, #0b0c12 0%, #141621 55%, #1c1f2e 100%);
+}
+
+html[data-theme="dark"] .rp-canvas {
+  box-shadow:
+    0 24px 54px -18px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="dark"] .rp-sidebar {
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  border-left: none;
+  box-shadow:
+    12px 18px 38px -14px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+}
+
+html[data-theme="dark"] .rp-header {
+  background-color: rgba(16, 18, 28, 0.8);
+  backdrop-filter: blur(10px) saturate(120%);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 8px 24px -10px rgba(0, 0, 0, 0.5),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Subtle Liquid Glass Rim Pills (soft, refined — never harsh white!) */
+html[data-theme="dark"] .liquid-pill,
+html[data-theme="dark"] .rp-clock-pill,
+html[data-theme="dark"] .rp-theme-btn {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.06) 0%,
+    rgba(20, 22, 32, 0.48) 55%,
+    rgba(255, 255, 255, 0.04) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    0 6px 16px -6px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="dark"] .liquid-pill-thumb {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow:
+    0 3px 10px -2px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+html[data-theme="dark"] .rp-seg-active-text {
+  color: #ffffff;
+}
+html[data-theme="dark"] .rp-seg-idle-text {
+  color: rgba(226, 232, 240, 0.68);
+}
+
+html[data-theme="dark"] .rp-nav-active {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.09) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  box-shadow:
+    0 8px 18px -6px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.14);
+}
+html[data-theme="dark"] .rp-nav-active-icon {
+  color: #ffffff;
+}
+
+/* Smoked Glass Hero & KPI Cards */
+html[data-theme="dark"] .grad-violet {
+  background: linear-gradient(
+    135deg,
+    rgba(109, 92, 231, 0.62) 0%,
+    rgba(139, 92, 246, 0.46) 55%,
+    rgba(55, 58, 90, 0.56) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 16px 34px -14px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+}
+html[data-theme="dark"] .grad-pink {
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.55), rgba(244, 63, 94, 0.38));
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 14px 28px -12px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+html[data-theme="dark"] .grad-sky {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.52), rgba(99, 102, 241, 0.38));
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 14px 28px -12px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+html[data-theme="dark"] .grad-amber {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.52), rgba(249, 115, 22, 0.36));
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 14px 28px -12px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+/* Unified Dark Glass Cards & Recessed Wells (removes ALL leftover old navy colors!) */
+html[data-theme="dark"] .rp-page-theme .bg-\[\#0b101b\]\/95,
+html[data-theme="dark"] .rp-page-theme .bg-\[\#0d1320\]\/95,
+html[data-theme="dark"] .rp-page-theme .bg-\[\#0d1320\],
+html[data-theme="dark"] .rp-page-theme .bg-\[\#05080f\] {
+  background: linear-gradient(
+    180deg,
+    rgba(30, 33, 46, 0.62) 0%,
+    rgba(20, 22, 32, 0.58) 100%
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  box-shadow:
+    0 12px 28px -12px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+}
+
+html[data-theme="dark"] .rp-page-theme main .bg-slate-950:not(.rp-keep-dark),
+html[data-theme="dark"] .rp-page-theme main .bg-slate-950\/90:not(.rp-keep-dark),
+html[data-theme="dark"] .rp-page-theme main .bg-slate-950\/80:not(.rp-keep-dark),
+html[data-theme="dark"] .rp-page-theme main .bg-slate-950\/75:not(.rp-keep-dark),
+html[data-theme="dark"] .rp-page-theme main .bg-slate-950\/70:not(.rp-keep-dark),
+html[data-theme="dark"] .rp-page-theme main .bg-slate-950\/60:not(.rp-keep-dark),
+html[data-theme="dark"] .rp-page-theme main .bg-slate-950\/50:not(.rp-keep-dark),
+html[data-theme="dark"] .rp-page-theme main .bg-slate-900:not(.rp-keep-dark),
+html[data-theme="dark"] .rp-page-theme main .bg-slate-900\/80:not(.rp-keep-dark),
+html[data-theme="dark"] .rp-page-theme main .bg-slate-900\/70:not(.rp-keep-dark),
+html[data-theme="dark"] .rp-page-theme main .bg-slate-800:not(.rp-keep-dark),
+html[data-theme="dark"] .rp-page-theme main .bg-slate-800\/80:not(.rp-keep-dark) {
+  background-color: rgba(14, 16, 24, 0.55) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+html[data-theme="dark"] .rp-search-box {
+  background: rgba(14, 16, 24, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 8px 24px -8px rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme="dark"] .rp-page-theme tbody tr:hover {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+/* Floating Canvas */
+.rp-canvas {
+  background-color: var(--rp-canvas);
+  border: 1px solid var(--rp-canvas-border);
+  box-shadow: var(--rp-shadow);
+}
+
+/* Sticky Header with crisp frosted glass blur */
+.rp-header {
+  background-color: var(--rp-header);
+  border-bottom: 1px solid var(--rp-header-border);
+}
+html[data-theme="light"] .rp-header {
+  background-color: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px) saturate(125%);
+  -webkit-backdrop-filter: blur(12px) saturate(125%);
+}
+
+/* Fast 3D Elevated Card */
+.card-3d {
+  background: linear-gradient(180deg, var(--rp-card) 0%, var(--rp-card-2) 100%);
+  border: 1px solid var(--rp-card-border);
+  box-shadow: var(--rp-shadow);
+  transition: transform 0.16s ease-out, border-color 0.16s ease-out;
+}
+
+.card-3d-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--rp-shadow-hover);
+}
+
+/* Sculpted 3D Toggle Orb (bouncy spring hover & tap) */
+.btn-3d-orb {
+  background: var(--rp-card);
+  border: 1px solid var(--rp-card-border);
+  box-shadow: 0 6px 14px -4px rgba(15, 23, 42, 0.22);
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.btn-3d-orb:hover {
+  transform: scale(1.12);
+}
+.btn-3d-orb:active {
+  transform: scale(0.9);
+}
+
+/* Floating Flush-Left Sidebar Rail — real border frame slides cleanly from left screen edge! */
+.rp-sidebar {
+  background: var(--rp-sidebar-bg);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  border-left: none;
+  box-shadow: 10px 14px 32px -12px rgba(15, 23, 42, 0.35);
+}
+
+.rp-sidebar-frame {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rp-sidebar-clip {
+  transition: clip-path 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  contain: layout style;
+}
+
+/* Solid opaque flush-left mobile drawer (zero text bleed-through!) */
+.rp-mobile-drawer {
+  background: linear-gradient(180deg, #5b4bb7 0%, #4338ca 55%, #312770 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 20px 0 48px -12px rgba(15, 23, 42, 0.45);
+}
+html[data-theme="dark"] .rp-mobile-drawer {
+  background: linear-gradient(180deg, #1b1e2e 0%, #10121c 58%, #0a0c13 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 20px 0 54px -10px rgba(0, 0, 0, 0.72);
+}
+
+/* Orb position rides the sidebar edge via pure GPU transform */
+.rp-orb-pos {
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.rp-orb-pos:hover {
+  filter: brightness(1.06);
+}
+
+/* Smooth Sidebar Text & Heading Fade (GPU opacity/transform — zero extra will-change layers!) */
+.rp-nav-label {
+  transition:
+    opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.rp-nav-label-open {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition-delay: 0.05s;
+}
+.rp-nav-label-closed {
+  opacity: 0;
+  transform: translate3d(-6px, 0, 0);
+  pointer-events: none;
+  transition-duration: 0.1s;
+  transition-delay: 0s;
+}
+
+.rp-nav-heading {
+  transition: opacity 0.16s ease;
+}
+.rp-nav-heading-open {
+  opacity: 1;
+}
+.rp-nav-heading-closed {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Tactile bouncy nav item hover/tap (pure GPU transform — zero layout cost!) */
+.rp-nav-item {
+  transition:
+    transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 0.16s ease,
+    color 0.16s ease;
+}
+.rp-nav-item:hover {
+  transform: translateX(3px);
+}
+.rp-nav-item:active {
+  transform: scale(0.95);
+}
+.rp-nav-item-collapsed:hover {
+  transform: scale(1.08);
+}
+.rp-nav-item-collapsed:active {
+  transform: scale(0.92);
+}
+.rp-nav-item .rp-nav-icon {
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.rp-nav-item:hover .rp-nav-icon {
+  transform: scale(1.16);
+}
+
+/* Liquid Glass Segmented Pill */
+.liquid-pill {
+  background: var(--rp-well);
+  border: 1px solid var(--rp-well-border);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.liquid-pill-thumb {
+  background: var(--rp-card);
+  border: 1px solid var(--rp-card-border);
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.18);
+}
+
+/* Vibrant 3D Gradient KPI Cards */
+.grad-violet {
+  background: linear-gradient(135deg, #6d5ce7 0%, #8b5cf6 52%, #6366f1 100%);
+  box-shadow: 0 12px 24px -12px rgba(109, 92, 231, 0.52);
+}
+.grad-pink {
+  background: linear-gradient(135deg, #ec4899 0%, #f43f7b 55%, #fb7185 100%);
+  box-shadow: 0 12px 24px -12px rgba(236, 72, 153, 0.48);
+}
+.grad-sky {
+  background: linear-gradient(135deg, #0ea5e9 0%, #38bdf8 55%, #60a5fa 100%);
+  box-shadow: 0 12px 24px -12px rgba(14, 165, 233, 0.46);
+}
+.grad-amber {
+  background: linear-gradient(135deg, #f59e0b 0%, #fb923c 55%, #f97316 100%);
+  box-shadow: 0 12px 24px -12px rgba(245, 158, 11, 0.46);
+}
+
+/* 3D Icon Square */
+.icon-3d {
+  box-shadow:
+    0 6px 14px -6px rgba(15, 23, 42, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+/* Railway track sleepers */
+.rail-track-sleepers {
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0px,
+    transparent 12px,
+    rgba(100, 116, 139, 0.42) 12px,
+    rgba(100, 116, 139, 0.42) 17px
+  );
+}
+
+/* Hidden clean scrollbar for sculpted sidebars */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Scrollbar */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.55) transparent;
+}
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.5);
+  border-radius: 9999px;
+}
+
+/* ================================
+   Feature Pages Theme Adaptation
+   Light mode re-maps dark utility slabs cleanly; Dark mode leaves them rich & native!
+   ================================ */
+.rp-page-theme > div.min-h-screen {
+  background: transparent !important;
+  min-height: auto !important;
+}
+.rp-page-theme .rail-grid-bg {
+  display: none !important;
+}
+
+/* Light mode mapping */
+html[data-theme="light"] .rp-page-theme > div.min-h-screen {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .rp-page-theme .bg-\[\#0b101b\]\/95,
+html[data-theme="light"] .rp-page-theme .bg-\[\#0d1320\]\/95,
+html[data-theme="light"] .rp-page-theme .bg-\[\#0d1320\],
+html[data-theme="light"] .rp-page-theme .bg-\[\#05080f\] {
+  background: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  box-shadow: var(--rp-shadow) !important;
+}
+
+html[data-theme="light"] .rp-page-theme main .bg-slate-950:not(.rp-keep-dark),
+html[data-theme="light"] .rp-page-theme main .bg-slate-950\/90:not(.rp-keep-dark),
+html[data-theme="light"] .rp-page-theme main .bg-slate-950\/80:not(.rp-keep-dark),
+html[data-theme="light"] .rp-page-theme main .bg-slate-950\/75:not(.rp-keep-dark),
+html[data-theme="light"] .rp-page-theme main .bg-slate-950\/70:not(.rp-keep-dark),
+html[data-theme="light"] .rp-page-theme main .bg-slate-950\/60:not(.rp-keep-dark),
+html[data-theme="light"] .rp-page-theme main .bg-slate-950\/50:not(.rp-keep-dark),
+html[data-theme="light"] .rp-page-theme main .bg-slate-900:not(.rp-keep-dark),
+html[data-theme="light"] .rp-page-theme main .bg-slate-900\/80:not(.rp-keep-dark),
+html[data-theme="light"] .rp-page-theme main .bg-slate-900\/70:not(.rp-keep-dark),
+html[data-theme="light"] .rp-page-theme main .bg-slate-800:not(.rp-keep-dark),
+html[data-theme="light"] .rp-page-theme main .bg-slate-800\/80:not(.rp-keep-dark) {
+  background-color: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .rp-page-theme main .border-slate-800:not(.rp-keep-dark),
+html[data-theme="light"] .rp-page-theme main .border-slate-800\/90:not(.rp-keep-dark),
+html[data-theme="light"] .rp-page-theme main .border-slate-800\/80:not(.rp-keep-dark),
+html[data-theme="light"] .rp-page-theme main .border-slate-800\/70:not(.rp-keep-dark),
+html[data-theme="light"] .rp-page-theme main .border-slate-700:not(.rp-keep-dark),
+html[data-theme="light"] .rp-page-theme main .border-slate-700\/80:not(.rp-keep-dark) {
+  border-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] .rp-page-theme main .text-white:not(.rp-keep-white),
+html[data-theme="light"] .rp-page-theme main .text-slate-100:not(.rp-keep-white),
+html[data-theme="light"] .rp-page-theme main .text-slate-200:not(.rp-keep-white) {
+  color: #0f172a !important;
+}
+html[data-theme="light"] .rp-page-theme main .text-slate-300:not(.rp-keep-white) {
+  color: #334155 !important;
+}
+html[data-theme="light"] .rp-page-theme main .text-slate-400:not(.rp-keep-white) {
+  color: #475569 !important;
+}
+html[data-theme="light"] .rp-page-theme main .text-slate-500:not(.rp-keep-white) {
+  color: #64748b !important;
+}
+
+html[data-theme="light"] .rp-page-theme main .text-emerald-300:not(.rp-keep-white),
+html[data-theme="light"] .rp-page-theme main .text-emerald-400:not(.rp-keep-white) {
+  color: #047857 !important;
+}
+html[data-theme="light"] .rp-page-theme main .text-amber-200:not(.rp-keep-white),
+html[data-theme="light"] .rp-page-theme main .text-amber-300:not(.rp-keep-white),
+html[data-theme="light"] .rp-page-theme main .text-amber-400:not(.rp-keep-white) {
+  color: #b45309 !important;
+}
+html[data-theme="light"] .rp-page-theme main .text-sky-300:not(.rp-keep-white),
+html[data-theme="light"] .rp-page-theme main .text-sky-400:not(.rp-keep-white) {
+  color: #0369a1 !important;
+}
+html[data-theme="light"] .rp-page-theme main .text-cyan-300:not(.rp-keep-white),
+html[data-theme="light"] .rp-page-theme main .text-cyan-400:not(.rp-keep-white) {
+  color: #0e7490 !important;
+}
+html[data-theme="light"] .rp-page-theme main .text-rose-300:not(.rp-keep-white),
+html[data-theme="light"] .rp-page-theme main .text-rose-400:not(.rp-keep-white) {
+  color: #be123c !important;
+}
+html[data-theme="light"] .rp-page-theme main .text-orange-300:not(.rp-keep-white),
+html[data-theme="light"] .rp-page-theme main .text-orange-400:not(.rp-keep-white) {
+  color: #c2410c !important;
+}
+html[data-theme="light"] .rp-page-theme main .text-violet-300:not(.rp-keep-white),
+html[data-theme="light"] .rp-page-theme main .text-violet-400:not(.rp-keep-white) {
+  color: #6d28d9 !important;
+}
+html[data-theme="light"] .rp-page-theme main .text-fuchsia-300:not(.rp-keep-white),
+html[data-theme="light"] .rp-page-theme main .text-fuchsia-400:not(.rp-keep-white) {
+  color: #a21caf !important;
+}
+html[data-theme="light"] .rp-page-theme main .text-indigo-300:not(.rp-keep-white),
+html[data-theme="light"] .rp-page-theme main .text-indigo-400:not(.rp-keep-white) {
+  color: #4338ca !important;
+}
+html[data-theme="light"] .rp-page-theme main .text-teal-300:not(.rp-keep-white),
+html[data-theme="light"] .rp-page-theme main .text-teal-400:not(.rp-keep-white) {
+  color: #0f766e !important;
+}
+
+html[data-theme="light"] .rp-page-theme main input,
+html[data-theme="light"] .rp-page-theme main select {
+  color: #0f172a !important;
+}
+html[data-theme="light"] .rp-page-theme main tbody tr:hover {
+  background-color: #f1f5f9 !important;
+}
+
+/* Dark mode overrides for Dashboard & shared light-first cards */
+html[data-theme="dark"] .card-3d .text-slate-900 {
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] .card-3d .text-slate-800 {
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] .card-3d .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .card-3d .text-slate-500 {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .card-3d .border-slate-100,
+html[data-theme="dark"] .card-3d .border-slate-200 {
+  border-color: rgba(148, 163, 184, 0.14) !important;
+}
+html[data-theme="dark"] .card-3d .bg-slate-100,
+html[data-theme="dark"] .card-3d .bg-slate-50 {
+  background-color: rgba(30, 41, 59, 0.85) !important;
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .rp-header h2 {
+  color: #f1f5f9 !important;
+}
+/* Footer Multi-API Stack Box (clean Light & Dark adaptation!) */
+html[data-theme="light"] .rp-api-stack-box {
+  background-color: #eef2ff;
+  border: 1px solid #c7d2fe;
+}
+html[data-theme="light"] .rp-api-stack-title {
+  color: #4338ca;
+}
+html[data-theme="light"] .rp-api-stack-sub {
+  color: #475569;
+}
+html[data-theme="dark"] .rp-api-stack-box {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+html[data-theme="dark"] .rp-api-stack-title {
+  color: #e0e7ff;
+}
+html[data-theme="dark"] .rp-api-stack-sub {
+  color: #94a3b8;
+}
+
+/* Dark mode polish for SearchEmptyState suggestion cards */
+html[data-theme="dark"] .card-3d button.bg-slate-50,
+html[data-theme="dark"] .card-3d a.bg-slate-50 {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+html[data-theme="dark"] .card-3d button.bg-slate-50:hover,
+html[data-theme="dark"] .card-3d a.bg-slate-50:hover {
+  background-color: rgba(99, 102, 241, 0.16) !important;
+  border-color: rgba(129, 140, 248, 0.35) !important;
+}
+html[data-theme="dark"] .card-3d div.bg-slate-50 {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+html[data-theme="dark"] footer {
+  background-color: rgba(14, 16, 24, 0.54) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+html[data-theme="dark"] footer .text-slate-900,
+html[data-theme="dark"] footer .text-slate-800 {
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] footer .text-slate-500 {
+  color: #94a3b8 !important;
+}
+
+/* Dark mode for search dropdowns & StationSearchInput */
+html[data-theme="dark"] .rp-search-dropdown {
+  background-color: rgba(24, 26, 38, 0.96) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  backdrop-filter: blur(12px);
+}
+html[data-theme="dark"] .rp-search-dropdown button {
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] .rp-search-dropdown button:hover {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+}
+html[data-theme="dark"] .rp-page-theme > div.min-h-screen {
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .rp-clock-dial {
+  background: linear-gradient(145deg, rgba(44, 48, 66, 0.85), rgba(20, 22, 32, 0.9)) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  box-shadow: inset 4px 4px 10px rgba(0, 0, 0, 0.45), inset -2px -2px 6px rgba(255, 255, 255, 0.08) !important;
+}
+html[data-theme="dark"] .rp-clock-hour {
+  background-color: #f8fafc !important;
+}
+
+/* Dark mode polish for CoachBlueprint & WeatherWidget */
+html[data-theme="dark"] .rp-page-theme .bg-slate-100\/90 {
+  background-color: rgba(14, 16, 24, 0.62) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+html[data-theme="dark"] .rp-page-theme .bg-white {
+  background-color: rgba(30, 33, 46, 0.72) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .rp-page-theme .text-slate-900 {
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] .rp-page-theme .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  border-color: rgba(52, 211, 153, 0.3) !important;
+  color: #6ee7b7 !important;
+}
+html[data-theme="dark"] .rp-page-theme .bg-amber-50 {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+  border-color: rgba(251, 191, 36, 0.3) !important;
+  color: #fcd34d !important;
+}
+html[data-theme="dark"] .rp-page-theme .bg-sky-50 {
+  background-color: rgba(14, 165, 233, 0.14) !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
+  color: #7dd3fc !important;
+}
+html[data-theme="dark"] .rp-page-theme .bg-violet-50 {
+  background-color: rgba(139, 92, 246, 0.16) !important;
+  border-color: rgba(167, 139, 250, 0.32) !important;
+  color: #c4b5fd !important;
+}
+html[data-theme="dark"] .rp-page-theme .bg-pink-50 {
+  background-color: rgba(236, 72, 153, 0.14) !important;
+  border-color: rgba(244, 114, 182, 0.3) !important;
+  color: #f9a8d4 !important;
+}
+html[data-theme="dark"] .rp-page-theme .bg-rose-50 {
+  background-color: rgba(244, 63, 94, 0.14) !important;
+  border-color: rgba(251, 113, 133, 0.3) !important;
+  color: #fda4af !important;
+}
+html[data-theme="dark"] .rp-page-theme .bg-teal-50 {
+  background-color: rgba(20, 184, 166, 0.14) !important;
+  border-color: rgba(45, 212, 191, 0.3) !important;
+  color: #5eead4 !important;
+}
+html[data-theme="dark"] .card-3d .bg-indigo-50,
+html[data-theme="dark"] .rp-page-theme .bg-indigo-50 {
+  background-color: rgba(99, 102, 241, 0.16) !important;
+  border-color: rgba(129, 140, 248, 0.3) !important;
+  color: #c7d2fe !important;
+}
+html[data-theme="dark"] .rp-page-theme .bg-slate-100,
+html[data-theme="dark"] .rp-page-theme .bg-slate-50 {
+  background-color: rgba(18, 20, 30, 0.65) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #cbd5e1 !important;
+}
+
+/* Leaflet styling */
+.leaflet-container {
+  font-family: var(--font-sans) !important;
+  background: var(--rp-well) !important;
+}
+.leaflet-popup-content-wrapper {
+  background: var(--rp-card) !important;
+  color: var(--rp-text) !important;
+  border: 1px solid var(--rp-card-border) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--rp-shadow-hover) !important;
+}
+.leaflet-popup-tip {
+  background: var(--rp-card) !important;
+}
+.leaflet-control-zoom a {
+  background: var(--rp-card) !important;
+  color: var(--rp-text) !important;
+  border-color: var(--rp-card-border) !important;
+}
+
+/* Smooth GPU-composited Skeleton Shimmer (Refresh Loader) */
+@keyframes rpShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+.rp-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: #e2e8f0;
+}
+html[data-theme="dark"] .rp-skeleton {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+.rp-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  animation: rpShimmer 1.15s ease-in-out infinite;
+}
+html[data-theme="dark"] .rp-skeleton::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.09) 50%,
+    transparent 100%
+  );
+}
