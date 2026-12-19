@@ -488,16 +488,20 @@ html[data-theme="light"] .rp-header {
   contain: layout style;
 }
 
-/* Solid opaque flush-left mobile drawer (zero text bleed-through!) */
+/* Solid opaque flush-left mobile drawer (zero text bleed-through & GPU-isolated!) */
 .rp-mobile-drawer {
   background: linear-gradient(180deg, #5b4bb7 0%, #4338ca 55%, #312770 100%);
   border-right: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 20px 0 48px -12px rgba(15, 23, 42, 0.45);
+  box-shadow: 14px 0 32px -12px rgba(15, 23, 42, 0.4);
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  contain: layout style paint;
 }
 html[data-theme="dark"] .rp-mobile-drawer {
   background: linear-gradient(180deg, #1b1e2e 0%, #10121c 58%, #0a0c13 100%);
   border-right: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 20px 0 54px -10px rgba(0, 0, 0, 0.72);
+  box-shadow: 14px 0 36px -10px rgba(0, 0, 0, 0.65);
 }
 
 /* Orb position rides the sidebar edge via pure GPU transform */

@@ -174,6 +174,16 @@ export default function AppShell({ children, ready = true, firstLoad = false }) 
   const mainPanelRef = useRef(null);
   const activeAnimRef = useRef(null);
 
+  // Prevent background page scroll jitter while mobile drawer is open
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [mobileOpen]);
+
   // Listen for PWA install prompt (Chrome / Edge / Android)
   useEffect(() => {
     const onPrompt = (e) => {
@@ -304,18 +314,21 @@ export default function AppShell({ children, ready = true, firstLoad = false }) 
                     : "text-indigo-100/85 hover:text-white hover:bg-white/10 font-medium"
                 }`}
               >
-                {active && (
-                  <motion.span
-                    layoutId={pillId}
-                    transition={{
-                      type: "spring",
-                      stiffness: 380,
-                      damping: 24,
-                      mass: 0.7,
-                    }}
-                    className="rp-nav-active absolute inset-0 z-0 rounded-2xl shadow-md pointer-events-none"
-                  />
-                )}
+                {active &&
+                  (pillId === "sidebar-active-pill-mobile" ? (
+                    <span className="rp-nav-active absolute inset-0 z-0 rounded-2xl shadow-md pointer-events-none" />
+                  ) : (
+                    <motion.span
+                      layoutId={pillId}
+                      transition={{
+                        type: "spring",
+                        stiffness: 380,
+                        damping: 24,
+                        mass: 0.7,
+                      }}
+                      className="rp-nav-active absolute inset-0 z-0 rounded-2xl shadow-md pointer-events-none"
+                    />
+                  ))}
                 {/* Fixed 44px icon rail slot — icons stay dead-still at center when resizing! */}
                 <span className="relative z-10 w-11 h-10 shrink-0 flex items-center justify-center">
                   <Icon
@@ -343,7 +356,7 @@ export default function AppShell({ children, ready = true, firstLoad = false }) 
     <>
       <div className="rp-backdrop" />
 
-      {/* Mobile Slide-Over Drawer — root stacking context z-[100], strictly ABOVE sticky header & canvas! */}
+      {/* Mobile Slide-Over Drawer — pure GPU compositor slide (zero backdrop-blur/spring jitter on phones!) */}
       <AnimatePresence>
         {mobileOpen && (
           <>
@@ -352,17 +365,19 @@ export default function AppShell({ children, ready = true, firstLoad = false }) 
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
               onClick={() => setMobileOpen(false)}
-              className="fixed inset-0 bg-black/60 backdrop-blur-[2px] z-[90] lg:hidden"
+              style={{ willChange: "opacity" }}
+              className="fixed inset-0 bg-black/62 z-[90] lg:hidden touch-none"
             />
             <motion.aside
               key="mobile-drawer"
-              initial={{ x: "-105%" }}
+              initial={{ x: "-100%" }}
               animate={{ x: 0 }}
-              exit={{ x: "-105%" }}
-              transition={{ type: "spring", stiffness: 320, damping: 24, mass: 0.85 }}
-              className="fixed left-0 top-0 bottom-0 w-[268px] max-w-[82vw] rounded-r-[26px] rounded-l-none rp-mobile-drawer text-white z-[100] flex flex-col overflow-hidden lg:hidden"
+              exit={{ x: "-100%" }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              style={{ willChange: "transform" }}
+              className="fixed left-0 top-0 h-[100dvh] w-[268px] max-w-[82vw] rounded-r-[26px] rounded-l-none rp-mobile-drawer text-white z-[100] flex flex-col overflow-hidden lg:hidden"
             >
               <div className="flex items-center justify-between px-4 pt-5 pb-4 border-b border-white/15">
                 <Link
