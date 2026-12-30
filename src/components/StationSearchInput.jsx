@@ -13,15 +13,22 @@ export default function StationSearchInput({
 }) {
   const [query, setQuery] = useState(displayValue || "");
   const [prevDisplay, setPrevDisplay] = useState(displayValue);
+  const [lastEmittedDisplay, setLastEmittedDisplay] = useState(displayValue || "");
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const containerRef = useRef(null);
   const listRef = useRef(null);
 
-  // Sync external updates (like swap button or presets) without an effect
+  // Sync ONLY genuine external updates (swap button, URL params, preset cards)
+  // — NEVER overwrite what the user is actively typing!
   if (displayValue !== prevDisplay) {
     setPrevDisplay(displayValue);
-    setQuery(displayValue || "");
+    if ((displayValue || "") !== lastEmittedDisplay) {
+      setQuery(displayValue || "");
+      setLastEmittedDisplay(displayValue || "");
+      setIsOpen(false);
+      setActiveIndex(-1);
+    }
   }
 
   useEffect(() => {
@@ -84,6 +91,7 @@ export default function StationSearchInput({
   const handleSelect = (stn) => {
     const labelStr = `${stn.name} (${stn.code})`;
     setQuery(labelStr);
+    setLastEmittedDisplay(labelStr);
     onSelectStation?.(stn.code, labelStr);
     setIsOpen(false);
     setActiveIndex(-1);
@@ -92,27 +100,25 @@ export default function StationSearchInput({
   const handleChange = (e) => {
     const val = e.target.value;
     setQuery(val);
+    setLastEmittedDisplay(val);
     setActiveIndex(-1);
     setIsOpen(val.trim().length > 0);
 
-    // Try exact code or formatted match
+    // Keep raw typed text intact — NEVER auto-expand mid-typing when a 2-letter
+    // prefix happens to match an existing Indian Railways station code (e.g. KO, BA, DE)!
     const trimmed = val.trim().toUpperCase();
-    const match = stations.find(
-      (s) =>
-        s.code === trimmed ||
-        `${s.name} (${s.code})`.toUpperCase() === trimmed
-    );
-    if (match) {
-      onSelectStation?.(match.code, `${match.name} (${match.code})`);
-    } else {
-      // Only treat short alpha strings as tentative raw code
-      const maybeCode = /^[A-Z]{2,5}$/.test(trimmed) ? trimmed : "";
-      onSelectStation?.(maybeCode, val);
-    }
+    const exactMatch = stations.find((s) => s.code === trimmed);
+    const maybeCode = exactMatch
+      ? exactMatch.code
+      : /^[A-Z]{2,5}$/.test(trimmed)
+        ? trimmed
+        : "";
+    onSelectStation?.(maybeCode, val);
   };
 
   const handleClear = () => {
     setQuery("");
+    setLastEmittedDisplay("");
     onSelectStation?.("", "");
     setIsOpen(false);
     setActiveIndex(-1);
@@ -129,8 +135,11 @@ export default function StationSearchInput({
     } else if (e.key === "Enter" && activeIndex >= 0) {
       e.preventDefault();
       handleSelect(filtered[activeIndex]);
+    } else if (e.key === "Enter") {
+      setIsOpen(false);
     } else if (e.key === "Escape") {
       setIsOpen(false);
+      setActiveIndex(-1);
     }
   };
 
@@ -163,6 +172,9 @@ export default function StationSearchInput({
               if (query.trim().length > 0 && filtered.length > 0) setIsOpen(true);
             }}
             autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
             placeholder={placeholder}
             className="w-full bg-transparent pr-7 text-sm font-bold text-slate-900 placeholder-slate-400 focus:outline-none"
           />

@@ -19,14 +19,17 @@ export default function TrainSearchInput({
   const [activeIndex, setActiveIndex] = useState(-1);
   const [lookupError, setLookupError] = useState(false);
 
+  const [isFocused, setIsFocused] = useState(false);
+
   const containerRef = useRef(null);
   const listRef = useRef(null);
+  const hasTypedRef = useRef(false);
 
   // Sync ONLY external trainNumber changes (presets, URL params, suggestion cards)
-  // — never overwrite while the user is actively typing!
+  // — NEVER overwrite while the user is actively typing or focused!
   if (trainNumber !== prevTrainNumber) {
     setPrevTrainNumber(trainNumber);
-    if (trainNumber !== lastEmitted) {
+    if (trainNumber !== lastEmitted && !isFocused) {
       if (trainNumber) {
         const found = trainsList.find((t) => t.number === String(trainNumber));
         setQuery(found ? `${found.name} (${found.number})` : String(trainNumber));
@@ -46,7 +49,8 @@ export default function TrainSearchInput({
       .then((list) => {
         if (mounted) {
           setTrainsList(list);
-          if (trainNumber) {
+          // Only auto-label an initial URL/preset trainNumber before the user starts typing
+          if (trainNumber && !hasTypedRef.current) {
             const found = list.find((t) => t.number === String(trainNumber));
             if (found) {
               setQuery((prev) =>
@@ -116,6 +120,7 @@ export default function TrainSearchInput({
   }, [activeIndex]);
 
   const handleSelect = (train) => {
+    hasTypedRef.current = true;
     setQuery(`${train.name} (${train.number})`);
     setLastEmitted(train.number);
     setTrainNumber?.(train.number);
@@ -126,17 +131,18 @@ export default function TrainSearchInput({
 
   const handleChange = (e) => {
     const value = e.target.value;
+    hasTypedRef.current = true;
     setQuery(value);
-    // If user types digits, update trainNumber cleanly without triggering external sync overwrite
-    const digitMatch = value.match(/\b(\d{4,5})\b/);
-    const nextVal = digitMatch ? digitMatch[1] : value.trim();
+    // Keep user's exact text intact without mutating or auto-expanding while typing
+    const nextVal = value.trim();
     setLastEmitted(nextVal);
     setTrainNumber?.(nextVal);
-    setIsOpen(value.trim().length > 0);
+    setIsOpen(nextVal.length > 0);
     setActiveIndex(-1);
   };
 
   const handleClear = () => {
+    hasTypedRef.current = true;
     setQuery("");
     setLastEmitted("");
     setTrainNumber?.("");
@@ -160,6 +166,8 @@ export default function TrainSearchInput({
     } else if (e.key === "Enter" && activeIndex >= 0) {
       e.preventDefault();
       handleSelect(filteredTrains[activeIndex]);
+    } else if (e.key === "Enter") {
+      setIsOpen(false);
     } else if (e.key === "Escape") {
       setIsOpen(false);
       setActiveIndex(-1);
@@ -177,10 +185,17 @@ export default function TrainSearchInput({
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           onFocus={() => {
+            setIsFocused(true);
             if (query.trim() && filteredTrains.length > 0) setIsOpen(true);
+          }}
+          onBlur={() => {
+            setIsFocused(false);
           }}
           autoFocus={autoFocus}
           autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
           placeholder={placeholder}
           className="w-full bg-transparent pl-10 pr-10 py-2.5 text-slate-900 placeholder-slate-400 text-sm font-semibold focus:outline-none"
         />
